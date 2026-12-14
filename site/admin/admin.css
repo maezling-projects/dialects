@@ -1,0 +1,81 @@
+/* 作業者用ページ。閲覧サイトの style.css を土台に、作業しやすい密度にする。 */
+body.admin { font-size: 0.9rem; }
+
+.admin-header {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem;
+  padding: 0.8rem 1.2rem; border-bottom: 1px solid var(--line); background: var(--surface);
+}
+.admin-header h1 { margin: 0; font-size: 1.2rem; }
+.who { color: var(--muted); }
+
+.panel {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 0.6rem;
+  padding: 1rem 1.2rem;
+}
+.panel h2 { margin: 0 0 0.6rem; font-size: 1.1rem; }
+
+.login { max-width: 34rem; margin: 2rem auto; }
+
+.workspace {
+  max-width: none; margin: 0; padding: 1rem;
+  display: grid; gap: 1rem; grid-template-columns: minmax(20rem, 26rem) 1fr; align-items: start;
+}
+@media (max-width: 900px) {
+  .workspace { grid-template-columns: 1fr; }
+}
+.editor { position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow: auto; }
+@media (max-width: 900px) {
+  .editor { position: static; max-height: none; }
+}
+
+.field { display: block; margin-bottom: 0.7rem; font-weight: bold; font-size: 0.85rem; }
+.field input, .field select, .field textarea, .list-tools input, .list-tools select, .examples-edit input {
+  display: block; width: 100%; margin-top: 0.2rem;
+  font: inherit; font-weight: normal; font-size: 1rem;
+  padding: 0.4rem 0.5rem; border: 1px solid #cfc6b8; border-radius: 0.35rem; background: #fff;
+}
+.field textarea { resize: vertical; }
+.req { color: var(--accent); font-size: 0.75rem; font-weight: normal; margin-left: 0.3rem; }
+.check { display: block; margin: 0.4rem 0 0.8rem; }
+.check.small { font-size: 0.8rem; color: var(--muted); margin-top: 0.6rem; }
+
+.examples-edit { border: 1px solid var(--line); border-radius: 0.4rem; padding: 0.4rem 0.8rem 0.8rem; margin: 0 0 1rem; }
+.examples-edit legend { font-weight: bold; font-size: 0.85rem; padding: 0 0.3rem; }
+.examples-edit ol { padding-left: 1.2rem; margin: 0.3rem 0 0.6rem; }
+.examples-edit li { margin-bottom: 0.6rem; }
+.examples-edit input { margin-top: 0.25rem; }
+
+button.primary, button.secondary, button.danger {
+  font: inherit; padding: 0.45rem 1.1rem; border-radius: 0.4rem; cursor: pointer;
+}
+button.primary { background: var(--accent); border: 1px solid var(--accent); color: #fff; font-weight: bold; }
+button.primary:disabled { opacity: 0.6; cursor: wait; }
+button.secondary { background: #fff; border: 1px solid #cfc6b8; color: var(--text); }
+button.danger { background: #fff; border: 1px solid #b3261e; color: #b3261e; }
+button.link { background: none; border: 0; padding: 0; font: inherit; color: var(--accent); text-decoration: underline; cursor: pointer; }
+.danger-text { color: #b3261e !important; font-size: 0.8rem; }
+.actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+
+.msg { min-height: 1.4em; margin: 0.5rem 0 0; }
+.msg.ok { color: #1d6b2f; }
+.msg.error { color: #b3261e; }
+.dup {
+  margin: -0.3rem 0 0.7rem; padding: 0.4rem 0.6rem;
+  background: #fff4d6; border: 1px solid #e8c766; border-radius: 0.35rem; font-size: 0.85rem;
+}
+
+.list-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
+.list-head h2 { margin: 0; margin-right: auto; }
+.list-tools { display: flex; gap: 0.5rem; margin-top: 0.6rem; }
+.list-tools input { flex: 1; }
+.list-tools select { width: auto; }
+
+.table-wrap { overflow-x: auto; }
+#entries-table { width: 100%; border-collapse: collapse; }
+#entries-table th, #entries-table td { text-align: left; padding: 0.4rem 0.5rem; border-bottom: 1px solid var(--line); white-space: nowrap; }
+#entries-table th { font-size: 0.8rem; color: var(--muted); font-weight: normal; }
+#entries-table td.src { white-space: normal; min-width: 10rem; }
+#entries-table td.hw { font-weight: bold; font-size: 1rem; }
+#entries-table tbody tr { cursor: pointer; }
+#entries-table tbody tr:hover { background: var(--accent-soft); }
+#entries-table tbody tr.selected { background: #f0dccd; }

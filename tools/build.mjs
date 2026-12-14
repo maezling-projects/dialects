@@ -128,6 +128,7 @@ const outRoot = path.resolve(args.out);
 await rm(outRoot, { recursive: true, force: true });
 await mkdir(outRoot, { recursive: true });
 await cp(path.join(root, "site", "assets"), path.join(outRoot, "assets"), { recursive: true });
+await cp(path.join(root, "site", "admin"), path.join(outRoot, "admin"), { recursive: true });
 await copyFile(path.join(root, "site", "index.html"), path.join(outRoot, "index.html"));
 await writeFile(path.join(outRoot, ".nojekyll"), "");
 
