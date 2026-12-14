@@ -1,0 +1,19 @@
+{
+  "id": "0002",
+  "headword": "えらい",
+  "reading": "えらい",
+  "accent": "",
+  "pos": "形容詞",
+  "meaning": "疲れた。しんどい。",
+  "notes": "見本データです。",
+  "examples": [
+    { "id": "ex1", "text": "今日はよう歩いたで、えらいわ。", "translation": "今日はよく歩いたので、疲れた。" }
+  ],
+  "recordings": [
+    { "id": "r1", "target": "headword", "speaker": "S02", "recorded_on": "2026-06-01", "file": "0002-r1.wav", "approved": true },
+    { "id": "r2", "target": "ex1", "speaker": "S01", "recorded_on": "2026-12-01", "file": "0002-r2.wav", "approved": true }
+  ],
+  "review": "approved",
+  "source": "見本",
+  "internal_notes": "見出し語の録音は公開（話者の性別は非表示）、例文の録音は猶予期間中で非公開のはず"
+}

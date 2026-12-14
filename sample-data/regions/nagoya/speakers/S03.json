@@ -1,0 +1,10 @@
+{
+  "id": "S03",
+  "age_group": "90代",
+  "gender": "女性",
+  "gender_public": true,
+  "birthplace": "名古屋市東区",
+  "birthplace_public": false,
+  "withdrawn": true,
+  "internal_notes": "見本データ。撤回された話者（録音は公開されないはず）"
+}

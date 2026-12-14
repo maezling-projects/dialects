@@ -1,0 +1,16 @@
+{
+  "id": "0004",
+  "headword": "おぞい",
+  "reading": "おぞい",
+  "accent": "",
+  "pos": "形容詞",
+  "meaning": "古い。粗末だ。",
+  "notes": "",
+  "examples": [],
+  "recordings": [
+    { "id": "r1", "target": "headword", "speaker": "S01", "recorded_on": "2026-05-10", "file": "0004-r1.wav", "approved": true }
+  ],
+  "review": "draft",
+  "source": "見本",
+  "internal_notes": "教員の確認前なので非公開のはず"
+}

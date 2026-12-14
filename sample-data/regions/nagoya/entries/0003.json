@@ -1,0 +1,16 @@
+{
+  "id": "0003",
+  "headword": "ケッタ",
+  "reading": "けった",
+  "accent": "",
+  "pos": "名詞",
+  "meaning": "自転車。",
+  "notes": "",
+  "examples": [],
+  "recordings": [
+    { "id": "r1", "target": "headword", "speaker": "S03", "recorded_on": "2026-04-01", "file": "0003-r1.wav", "approved": true }
+  ],
+  "review": "approved",
+  "source": "見本",
+  "internal_notes": "撤回した話者の録音しかないので非公開のはず"
+}

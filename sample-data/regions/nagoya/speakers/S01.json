@@ -1,0 +1,10 @@
+{
+  "id": "S01",
+  "age_group": "80代",
+  "gender": "女性",
+  "gender_public": true,
+  "birthplace": "名古屋市中区",
+  "birthplace_public": true,
+  "withdrawn": false,
+  "internal_notes": "見本データ"
+}

@@ -1,0 +1,19 @@
+{
+  "id": "0006",
+  "headword": "まわし",
+  "reading": "まわし",
+  "accent": "",
+  "pos": "名詞",
+  "meaning": "準備。支度。",
+  "notes": "「まわしする」の形でよく使う。",
+  "examples": [
+    { "id": "ex1", "text": "はよまわしせんと、遅れるがね。", "translation": "早く支度しないと、遅れるよ。" }
+  ],
+  "recordings": [
+    { "id": "r1", "target": "headword", "speaker": "S02", "recorded_on": "2026-06-01", "file": "0006-r1.wav", "approved": true },
+    { "id": "r2", "target": "ex1", "speaker": "S02", "recorded_on": "2026-06-01", "file": "0006-r2.wav", "approved": false }
+  ],
+  "review": "approved",
+  "source": "見本",
+  "internal_notes": "例文の録音は未承認なので非公開のはず"
+}

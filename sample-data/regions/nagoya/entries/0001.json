@@ -1,0 +1,19 @@
+{
+  "id": "0001",
+  "headword": "でら",
+  "reading": "でら",
+  "accent": "",
+  "pos": "副詞",
+  "meaning": "とても。非常に。",
+  "notes": "見本データです。",
+  "examples": [
+    { "id": "ex1", "text": "この味噌カツ、でらうみゃあ。", "translation": "この味噌カツ、とてもおいしい。" }
+  ],
+  "recordings": [
+    { "id": "r1", "target": "headword", "speaker": "S01", "recorded_on": "2026-05-10", "file": "0001-r1.wav", "approved": true },
+    { "id": "r2", "target": "ex1", "speaker": "S01", "recorded_on": "2026-05-10", "file": "0001-r2.wav", "approved": true }
+  ],
+  "review": "approved",
+  "source": "見本",
+  "internal_notes": "公開されるはずの項目"
+}

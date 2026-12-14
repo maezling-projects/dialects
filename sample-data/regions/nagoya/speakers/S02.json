@@ -1,0 +1,10 @@
+{
+  "id": "S02",
+  "age_group": "70代",
+  "gender": "男性",
+  "gender_public": false,
+  "birthplace": "名古屋市西区",
+  "birthplace_public": true,
+  "withdrawn": false,
+  "internal_notes": "見本データ。性別は非公開を希望"
+}
