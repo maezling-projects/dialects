@@ -79,9 +79,10 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   border: 1px solid var(--accent); border-radius: 0.3rem; padding: 0 0.4rem;
 }
 .meaning { margin: 0.4rem 0; font-size: 1.05rem; }
-.notes { margin: 0.6rem 0 0; color: var(--muted); font-size: 0.9rem; }
+.usage p, .notes p { margin: 0; white-space: pre-line; }
+.notes p { color: var(--muted); font-size: 0.9rem; }
 
-.examples h3 { font-size: 0.85rem; color: var(--muted); margin: 0.8rem 0 0.2rem; font-weight: normal; }
+.usage h3, .notes h3, .examples h3 { font-size: 0.85rem; color: var(--muted); margin: 0.8rem 0 0.2rem; font-weight: normal; }
 .examples ul { list-style: none; padding: 0; margin: 0; }
 .example { border-left: 3px solid var(--accent-soft); padding-left: 0.8rem; margin-bottom: 0.5rem; }
 .example-text { margin: 0; font-size: 1.05rem; }

@@ -57,16 +57,18 @@ player.addEventListener("pause", () => {
   if (player.paused) setPlaying(null);
 });
 
-function playButtons(recordings, label) {
+function playButtons(recordings, label, numbered) {
   if (recordings.length === 0) return null;
   return el(
     "ul",
     { class: "recordings" },
     ...recordings.map((rec) => {
-      const speaker = speakerLabel(rec.speaker);
+      // 項目に話者が複数いるときは番号を付ける。番号は項目の中で共通なので、見出し語と例文で同じ人に同じ番号が付く。
+      // （公開する属性が年代だけだと、話者の表示が同じになることもあるため）
+      const speaker = `話者${numbered ? rec.speaker_no : ""}：${speakerLabel(rec.speaker)}`;
       const button = el(
         "button",
-        { type: "button", class: "play", "aria-pressed": "false", "aria-label": `${label}を再生（話者：${speaker}）` },
+        { type: "button", class: "play", "aria-pressed": "false", "aria-label": `${label}を再生（${speaker}）` },
         el("span", { class: "icon", "aria-hidden": "true" }),
         "再生",
       );
@@ -78,13 +80,15 @@ function playButtons(recordings, label) {
         player.src = rec.file;
         player.play().then(() => setPlaying(button), () => setPlaying(null));
       });
-      return el("li", {}, button, el("span", { class: "speaker" }, `話者：${speaker}`));
+      return el("li", {}, button, el("span", { class: "speaker" }, speaker));
     }),
   );
 }
 
 function renderEntry(entry) {
-  const byTarget = (t) => entry.recordings.filter((r) => r.target === t);
+  const byTarget = (t) =>
+    entry.recordings.filter((r) => r.target === t).sort((a, b) => (a.speaker_no ?? 0) - (b.speaker_no ?? 0));
+  const numbered = new Set(entry.recordings.map((r) => r.speaker_no)).size > 1;
   const head = el(
     "div",
     { class: "entry-head" },
@@ -101,7 +105,7 @@ function renderEntry(entry) {
         { class: "example" },
         el("p", { class: "example-text" }, ex.text),
         ex.translation ? el("p", { class: "translation" }, ex.translation) : null,
-        playButtons(recs, "例文"),
+        playButtons(recs, "例文", numbered),
       );
     });
   return el(
@@ -109,9 +113,10 @@ function renderEntry(entry) {
     { class: "entry", id: `e${entry.id}` },
     head,
     el("p", { class: "meaning" }, entry.meaning),
-    playButtons(byTarget("headword"), entry.headword),
+    playButtons(byTarget("headword"), entry.headword, numbered),
+    entry.usage ? el("div", { class: "usage" }, el("h3", {}, "使い方"), el("p", {}, entry.usage)) : null,
     examples.length ? el("div", { class: "examples" }, el("h3", {}, "例文"), el("ul", {}, ...examples)) : null,
-    entry.notes ? el("p", { class: "notes" }, entry.notes) : null,
+    entry.notes ? el("div", { class: "notes" }, el("h3", {}, "補足"), el("p", {}, entry.notes)) : null,
   );
 }
 
@@ -136,7 +141,7 @@ function renderEntry(entry) {
 
   for (const e of entries) {
     e._row = kanaRow(e.reading);
-    e._text = normalize([e.headword, e.reading, e.meaning, e.notes, ...e.examples.flatMap((x) => [x.text, x.translation])].join("\n"));
+    e._text = normalize([e.headword, e.reading, e.meaning, e.usage, e.notes, ...e.examples.flatMap((x) => [x.text, x.translation])].join("\n"));
   }
 
   const posSelect = document.getElementById("pos");

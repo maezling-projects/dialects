@@ -5,15 +5,18 @@
   "accent": "",
   "pos": "副詞",
   "meaning": "とても。非常に。",
-  "notes": "見本データです。",
+  "usage": "主に「でら＋形容詞」の形で、程度が大きいことを表す。くだけた言い方で、目上の人にはあまり使わない。\n若い世代では「でらうま」のように縮めた形も聞かれる。",
+  "notes": "見本データです。「どえらい」が縮まった形といわれる。",
   "examples": [
     { "id": "ex1", "text": "この味噌カツ、でらうみゃあ。", "translation": "この味噌カツ、とてもおいしい。" }
   ],
   "recordings": [
     { "id": "r1", "target": "headword", "speaker": "S01", "recorded_on": "2026-05-10", "file": "0001-r1.wav", "approved": true },
+    { "id": "r4", "target": "ex1", "speaker": "S02", "recorded_on": "2026-06-01", "file": "0001-r4.wav", "approved": true },
+    { "id": "r3", "target": "headword", "speaker": "S02", "recorded_on": "2026-06-01", "file": "0001-r3.wav", "approved": true },
     { "id": "r2", "target": "ex1", "speaker": "S01", "recorded_on": "2026-05-10", "file": "0001-r2.wav", "approved": true }
   ],
   "review": "approved",
   "source": "見本",
-  "internal_notes": "公開されるはずの項目"
+  "internal_notes": "公開されるはずの項目。見出し語・例文とも話者2人分の録音がある"
 }

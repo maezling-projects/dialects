@@ -203,6 +203,7 @@ function fillForm(d) {
   $("f-pos").value = d?.pos ?? "";
   $("f-meaning").value = d?.meaning ?? "";
   $("f-source").value = d?.source ?? "";
+  $("f-usage").value = d?.usage ?? "";
   $("f-notes").value = d?.notes ?? "";
   $("f-target").checked = Boolean(d?.record_target);
   $("f-examples").replaceChildren(...(d?.examples ?? []).map(exampleRow));
@@ -330,6 +331,7 @@ function readFields(existingExamples) {
     pos: $("f-pos").value,
     meaning: $("f-meaning").value.trim(),
     source: $("f-source").value.trim(),
+    usage: $("f-usage").value.trim(),
     notes: $("f-notes").value.trim(),
     record_target: $("f-target").checked,
     examples: readExamples(existingExamples),

@@ -72,6 +72,8 @@ async function buildRegion(regionDir, outDir, warnings) {
   for (const entry of entries) {
     if (entry.review !== "approved") continue;
     const recordings = [];
+    // 項目の中で同じ話者には同じ番号を振る（話者 ID そのものは公開しない）。
+    const speakerNo = new Map();
     for (const rec of entry.recordings ?? []) {
       const speaker = speakers.get(rec.speaker);
       if (!speaker) {
@@ -89,7 +91,13 @@ async function buildRegion(regionDir, outDir, warnings) {
         continue;
       }
       await copyFile(src, path.join(audioOut, rec.file));
-      recordings.push({ target: rec.target, file: `audio/${rec.file}`, speaker: publicSpeaker(speaker) });
+      if (!speakerNo.has(rec.speaker)) speakerNo.set(rec.speaker, speakerNo.size + 1);
+      recordings.push({
+        target: rec.target,
+        file: `audio/${rec.file}`,
+        speaker: publicSpeaker(speaker),
+        speaker_no: speakerNo.get(rec.speaker),
+      });
     }
     if (recordings.length === 0) continue;
     published.push({
@@ -99,6 +107,7 @@ async function buildRegion(regionDir, outDir, warnings) {
       accent: entry.accent || undefined,
       pos: entry.pos || undefined,
       meaning: entry.meaning,
+      usage: entry.usage || undefined,
       notes: entry.notes || undefined,
       examples: (entry.examples ?? []).map(({ id, text, translation }) => ({ id, text, translation })),
       recordings,
