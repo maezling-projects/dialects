@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>提示セット — 方言語彙集 作業者用ページ</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="admin.css">
+  <link rel="stylesheet" href="present.css">
+  <script src="present.js"></script>
+  <script type="module" src="sessions.js"></script>
+</head>
+<body class="admin">
+  <header class="admin-header">
+    <h1>方言語彙集 作業者用ページ</h1>
+    <nav class="admin-nav">
+      <a href="./">項目の入力</a>
+      <a href="sessions.html" aria-current="page">提示セット</a>
+    </nav>
+    <div id="who" class="who" hidden>
+      <span id="who-name"></span>
+      <button id="logout" type="button" class="link">ログアウト</button>
+    </div>
+  </header>
+
+  <section id="need-login" class="panel login" hidden>
+    <h2>ログインしてください</h2>
+    <p id="login-msg" class="msg">「<a href="./">項目の入力</a>」の画面でログインしてから、上の「提示セット」を開いてください。</p>
+  </section>
+
+  <main id="app" class="workspace sets" hidden>
+    <section class="panel" aria-labelledby="sets-title">
+      <div class="list-head">
+        <h2 id="sets-title">提示セットの一覧</h2>
+        <select id="region" aria-label="地域"></select>
+      </div>
+      <p class="hint-text">録音のとき話者の方に見せる語と例文を、話者ごとにまとめたものです。</p>
+      <button id="new-set" type="button" class="secondary">新しいセットを作る</button>
+      <ul id="set-list" class="set-list"></ul>
+      <p id="sets-msg" class="msg" role="status"></p>
+    </section>
+
+    <section id="editor" class="panel set-editor" aria-labelledby="set-editor-title" hidden>
+      <h2 id="set-editor-title">提示セット</h2>
+      <div class="set-fields">
+        <label class="field">セットの名前 <span class="req">必須</span>
+          <input id="s-title" placeholder="例：12/18 S01 さん">
+        </label>
+        <label class="field">話者番号
+          <input id="s-speaker" placeholder="例：S01">
+          <span class="hint">話者の方のお名前は書かないでください。番号は担当教員が決めます。</span>
+        </label>
+      </div>
+
+      <h3 class="sub-title">見せる順番 <span id="card-count" class="count"></span></h3>
+      <p class="hint-text">チェックを外した見出し語・例文は見せません。↑↓で順番を変えられます。</p>
+      <ol id="items" class="set-items"></ol>
+      <p id="items-empty" class="hint-text">まだ何も入っていません。下の一覧から項目を追加してください。</p>
+
+      <div class="actions set-actions">
+        <button id="save-set" type="button" class="primary">保存</button>
+        <button id="present" type="button" class="secondary">提示を始める</button>
+        <button id="print" type="button" class="secondary">印刷する</button>
+        <button id="export" type="button" class="secondary">持ち出し用ファイルを保存</button>
+        <button id="delete-set" type="button" class="danger">このセットを削除</button>
+      </div>
+      <p id="set-msg" class="msg" role="status"></p>
+      <details class="howto">
+        <summary>調査の当日にインターネットが使えないときは</summary>
+        <p>前もって「持ち出し用ファイルを保存」を押し、できた HTML ファイルを録音に使うパソコンに入れておきます。
+          当日はそのファイルをダブルクリックして開けば、インターネットなしで提示と記録ができます。
+          項目を直したときは、ファイルを作り直してください。</p>
+      </details>
+
+      <h3 class="sub-title">項目を追加する</h3>
+      <div class="list-tools">
+        <input id="pick-filter" type="search" placeholder="絞り込む（見出し・読み・意味・出典）">
+        <label class="check inline"><input id="pick-target" type="checkbox" checked> 録音対象だけ</label>
+      </div>
+      <div class="table-wrap pick-wrap">
+        <table id="pick-table">
+          <thead><tr><th></th><th>見出し語</th><th>読み</th><th>例文</th><th>入力者</th></tr></thead>
+          <tbody id="pick-body"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+  <div id="print-cards" class="print-cards" aria-hidden="true"></div>
+</body>
+</html>

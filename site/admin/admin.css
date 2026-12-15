@@ -80,3 +80,57 @@ button.link { background: none; border: 0; padding: 0; font: inherit; color: var
 #entries-table tbody tr { cursor: pointer; }
 #entries-table tbody tr:hover { background: var(--accent-soft); }
 #entries-table tbody tr.selected { background: #f0dccd; }
+
+/* ページの切り替え */
+.admin-nav { display: flex; gap: 0.3rem; margin-right: auto; margin-left: 1rem; }
+.admin-nav a { padding: 0.3rem 0.8rem; border-radius: 999px; color: var(--text); text-decoration: none; }
+.admin-nav a:hover { background: var(--accent-soft); }
+.admin-nav a[aria-current="page"] { background: var(--accent); color: #fff; }
+
+/* 提示セット */
+.hint-text { color: var(--muted); font-size: 0.85rem; margin: 0.3rem 0 0.6rem; }
+.sub-title { font-size: 1rem; margin: 1.2rem 0 0.2rem; }
+.workspace.sets { grid-template-columns: minmax(16rem, 20rem) 1fr; }
+@media (max-width: 900px) {
+  .workspace.sets { grid-template-columns: 1fr; }
+}
+.set-list { list-style: none; padding: 0; margin: 0.8rem 0 0; display: grid; gap: 0.3rem; }
+.set-link {
+  width: 100%; text-align: left; font: inherit; cursor: pointer;
+  background: #fff; border: 1px solid var(--line); border-radius: 0.4rem; padding: 0.45rem 0.7rem;
+}
+.set-link:hover { background: var(--accent-soft); }
+.set-link.selected { background: #f0dccd; border-color: var(--accent); }
+.set-name { display: block; font-weight: bold; }
+.set-info { display: block; color: var(--muted); font-size: 0.8rem; }
+.set-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1rem; }
+@media (max-width: 600px) {
+  .set-fields { grid-template-columns: 1fr; }
+}
+.set-items { padding-left: 1.8rem; margin: 0.4rem 0; }
+.set-item {
+  display: flex; align-items: flex-start; gap: 0.6rem;
+  padding: 0.4rem 0; border-bottom: 1px solid var(--line);
+}
+.set-item.missing { color: #b3261e; }
+.targets { flex: 1; display: grid; gap: 0.15rem; }
+.target { display: block; }
+.target b { font-size: 1.05rem; }
+.item-tools { display: flex; align-items: center; gap: 0.3rem; white-space: nowrap; }
+.icon-btn {
+  font: inherit; width: 2rem; height: 2rem; padding: 0; cursor: pointer;
+  background: #fff; border: 1px solid #cfc6b8; border-radius: 0.3rem;
+}
+.icon-btn:disabled { opacity: 0.35; cursor: default; }
+.set-actions { margin-top: 1rem; }
+.howto { margin: 0.4rem 0 0.6rem; font-size: 0.85rem; }
+.howto summary { cursor: pointer; color: var(--accent); }
+.howto p { margin: 0.4rem 0 0; }
+.check.inline { display: flex; align-items: center; gap: 0.3rem; margin: 0; white-space: nowrap; }
+button.small { padding: 0.2rem 0.7rem; font-size: 0.85rem; }
+button.secondary:disabled { opacity: 0.5; cursor: default; }
+.pick-wrap { max-height: 24rem; overflow: auto; margin-top: 0.5rem; }
+#pick-table { width: 100%; border-collapse: collapse; }
+#pick-table th, #pick-table td { text-align: left; padding: 0.3rem 0.5rem; border-bottom: 1px solid var(--line); }
+#pick-table th { font-size: 0.8rem; color: var(--muted); font-weight: normal; position: sticky; top: 0; background: var(--surface); }
+#pick-table td.hw { font-weight: bold; }

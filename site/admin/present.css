@@ -1,0 +1,63 @@
+/* 提示画面。持ち出し用ファイルにも埋め込むので、ほかの CSS に頼らない。 */
+.pr-root {
+  position: fixed; inset: 0; z-index: 1000;
+  background: #fffdf8; color: #1f1a16;
+  font-family: "BIZ UDPGothic", "BIZ UDゴシック", "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif;
+  display: flex; align-items: center; justify-content: center;
+  overflow: auto; outline: none;
+}
+.pr-root:fullscreen { background: #fffdf8; }
+
+.pr-panel { max-width: 46rem; padding: 2rem; font-size: 1.1rem; line-height: 1.7; }
+.pr-panel h1 { font-size: 2rem; margin: 0 0 0.3rem; }
+.pr-meta { color: #6b6158; margin: 0 0 1rem; }
+.pr-steps { padding-left: 1.4rem; margin: 0 0 1.2rem; }
+.pr-steps li { margin-bottom: 0.3rem; }
+.pr-check { display: block; margin: 0.3rem 0; }
+.pr-actions { display: flex; flex-wrap: wrap; gap: 0.7rem; margin-top: 1.4rem; }
+.pr-warn { background: #fff4d6; border: 1px solid #e8c766; border-radius: 0.4rem; padding: 0.5rem 0.8rem; }
+
+.pr-primary, .pr-secondary {
+  font: inherit; font-size: 1.15rem; padding: 0.6rem 1.6rem; border-radius: 0.5rem; cursor: pointer;
+}
+.pr-primary { background: #8a3a12; border: 1px solid #8a3a12; color: #fff; font-weight: bold; }
+.pr-secondary { background: #fff; border: 1px solid #cfc6b8; color: #1f1a16; }
+.pr-link { background: none; border: 0; padding: 0; font: inherit; color: #8a3a12; text-decoration: underline; cursor: pointer; }
+
+/* 1枚ずつの表示。年配の方が離れた所から読めるよう、できるだけ大きくする。 */
+.pr-card {
+  width: 100%; min-height: 100%; box-sizing: border-box;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 4vh 5vw; text-align: center; cursor: default; user-select: none;
+}
+/* auto-phrase：日本語を文節の切れ目で折り返す（対応していないブラウザでは通常の折り返し）。 */
+.pr-main { margin: 0; font-weight: bold; line-height: 1.35; word-break: auto-phrase; overflow-wrap: break-word; text-wrap: pretty; }
+.pr-head .pr-main { font-size: min(18vw, 30vh); }
+.pr-example .pr-main { font-size: min(7.5vw, 12vh); text-align: left; max-width: 90vw; }
+.pr-sub { margin: 0 0 2vh; font-size: min(6vw, 8vh); color: #4a413a; }
+.pr-gloss { margin: 5vh 0 0; font-size: min(3.6vw, 5vh); color: #6b6158; max-width: 85vw; }
+.pr-count { position: fixed; right: 1.2rem; bottom: 0.8rem; margin: 0; font-size: 1rem; color: #a89e92; }
+.pr-bar {
+  position: fixed; left: 0; right: 0; top: 0; display: flex; gap: 1.5rem; justify-content: center;
+  padding: 0.5rem; background: #fff4d6; border-bottom: 1px solid #e8c766; font-size: 1rem;
+}
+
+/* 印刷：1ページに1枚。A4 横向き。 */
+.print-cards { display: none; }
+@media print {
+  @page { size: A4 landscape; margin: 12mm; }
+  body > *:not(.print-cards) { display: none !important; }
+  .print-cards { display: block; }
+  .print-card {
+    break-after: page; height: 180mm; box-sizing: border-box;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+    font-family: "BIZ UDPGothic", "BIZ UDゴシック", "Yu Gothic", "Meiryo", sans-serif; color: #000;
+    position: relative;
+  }
+  .print-card:last-child { break-after: auto; }
+  .print-card .pr-main { font-size: 96pt; }
+  .print-card.pr-example .pr-main { font-size: 40pt; text-align: left; }
+  .print-card .pr-sub { font-size: 32pt; margin-bottom: 8mm; color: #000; }
+  .print-card .pr-gloss { font-size: 18pt; margin-top: 12mm; color: #333; }
+  .print-card .print-foot { position: absolute; bottom: 0; right: 0; font-size: 9pt; color: #555; }
+}
