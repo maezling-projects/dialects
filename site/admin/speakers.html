@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>話者 — 方言語彙集 作業者用ページ</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="admin.css">
+  <script type="module" src="speakers.js"></script>
+</head>
+<body class="admin">
+  <header class="admin-header">
+    <h1>方言語彙集 作業者用ページ</h1>
+    <nav class="admin-nav">
+      <a href="./">項目の入力</a>
+      <a href="sessions.html">提示セット</a>
+      <a href="cut.html">音声の切り出し</a>
+      <a href="speakers.html" aria-current="page">話者</a>
+    </nav>
+    <div id="who" class="who" hidden>
+      <span id="who-name"></span>
+    </div>
+  </header>
+
+  <section id="need-login" class="panel login" hidden>
+    <h2>ログインしてください</h2>
+    <p id="login-msg" class="msg">「<a href="./">項目の入力</a>」の画面でログインしてから、上の「話者」を開いてください。</p>
+  </section>
+
+  <main id="app" class="speakers-wrap" hidden>
+    <section class="panel" aria-labelledby="list-title">
+      <div class="list-head">
+        <h2 id="list-title">話者の一覧</h2>
+        <select id="region" aria-label="地域"></select>
+        <button id="new" type="button" class="secondary">話者を追加</button>
+      </div>
+      <p class="hint-text">話者番号と、公開してよいと同意を得た属性だけを記録します。お名前・連絡先は同意書とともに担当教員が別に保管し、ここには書きません。</p>
+      <div class="table-wrap">
+        <table id="speakers-table">
+          <thead><tr><th>番号</th><th>年代</th><th>性別</th><th>生育地</th><th>録音</th><th>状態</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p id="list-msg" class="msg" role="status"></p>
+    </section>
+
+    <section id="editor" class="panel" aria-labelledby="ed-title" hidden>
+      <h2 id="ed-title">話者</h2>
+      <form id="form">
+        <label class="field">話者番号 <span class="req">必須</span>
+          <input id="f-id" placeholder="例：S01" autocomplete="off">
+          <span class="hint">一度決めた番号は変えられません。</span>
+        </label>
+        <label class="field">年代 <span class="req">必須</span>
+          <select id="f-age"></select>
+          <span class="hint">年代は必ず公開されます。</span>
+        </label>
+        <div class="field">性別
+          <div class="pair">
+            <select id="f-gender"><option value="">（記録しない）</option><option>女性</option><option>男性</option><option>その他</option></select>
+            <label class="check inline"><input id="f-gender-public" type="checkbox"> 公開に同意</label>
+          </div>
+        </div>
+        <div class="field">生育地
+          <div class="pair">
+            <input id="f-birthplace" placeholder="例：名古屋市中区">
+            <label class="check inline"><input id="f-birthplace-public" type="checkbox"> 公開に同意</label>
+          </div>
+        </div>
+        <label class="field">メモ（公開しません）
+          <textarea id="f-notes" rows="3"></textarea>
+          <span class="hint">お名前や連絡先は書かないでください。</span>
+        </label>
+        <label class="check"><input id="f-withdrawn" type="checkbox"> 同意が撤回された（この話者の録音はすべて公開しなくなります）</label>
+        <div class="actions">
+          <button id="save" type="submit" class="primary">保存</button>
+          <button id="cancel" type="button" class="secondary">閉じる</button>
+        </div>
+        <p id="form-msg" class="msg" role="status"></p>
+      </form>
+    </section>
+  </main>
+</body>
+</html>

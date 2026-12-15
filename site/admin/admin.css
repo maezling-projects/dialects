@@ -134,3 +134,58 @@ button.secondary:disabled { opacity: 0.5; cursor: default; }
 #pick-table th, #pick-table td { text-align: left; padding: 0.3rem 0.5rem; border-bottom: 1px solid var(--line); }
 #pick-table th { font-size: 0.8rem; color: var(--muted); font-weight: normal; position: sticky; top: 0; background: var(--surface); }
 #pick-table td.hw { font-weight: bold; }
+
+/* 音声の切り出し */
+.cut { max-width: none; margin: 0; padding: 1rem; display: grid; gap: 1rem; }
+.open-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 1rem; }
+@media (max-width: 900px) { .open-grid { grid-template-columns: 1fr; } }
+.scan-bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin-top: 0.4rem; }
+.scan-bar > div { height: 100%; width: 0; background: var(--accent); }
+.cut-work { display: grid; gap: 1rem; grid-template-columns: minmax(15rem, 20rem) 1fr; align-items: start; }
+@media (max-width: 900px) { .cut-work { grid-template-columns: 1fr; } }
+.cut-cards { position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow: auto; }
+.cut-card-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.25rem; counter-reset: card; }
+.cut-card-list li { counter-increment: card; }
+.cut-card {
+  display: block; width: 100%; text-align: left; background: #fff; border: 1px solid var(--line);
+  border-radius: 0.4rem; padding: 0.35rem 0.6rem; cursor: pointer; font: inherit; color: var(--text);
+}
+.cut-card::before { content: counter(card) ". "; color: var(--muted); font-size: 0.8rem; }
+.cut-card:hover { background: var(--accent-soft); }
+.cut-card.selected { background: #f0dccd; border-color: var(--accent); }
+.cut-card.missing { color: #b3261e; }
+.cut-card-text { font-weight: bold; }
+.cut-card-info { display: flex; flex-wrap: wrap; gap: 0.3rem; align-items: center; color: var(--muted); font-size: 0.78rem; margin-top: 0.15rem; }
+.badge { display: inline-block; padding: 0 0.45rem; border-radius: 999px; background: #ece6dd; color: #5b4636; font-size: 0.75rem; }
+.badge.done { background: #d9eedd; color: #1d6b2f; }
+.beep-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 0.4rem; font-size: 0.85rem; }
+.beep-line select { width: auto; }
+.overview { display: block; width: 100%; height: 56px; border: 1px solid var(--line); border-radius: 0.3rem; cursor: pointer; }
+.cur-title { font-size: 1.4rem; margin: 1rem 0 0.1rem !important; }
+.cur-sub { color: var(--muted); margin: 0 0 0.5rem; }
+.occ { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; font-size: 0.85rem; margin-bottom: 0.4rem; }
+.occ .on { background: var(--accent); color: #fff; border-color: var(--accent); }
+.wave { display: block; width: 100%; height: 180px; border: 1px solid var(--line); border-radius: 0.3rem; cursor: crosshair; touch-action: none; }
+.wave-tools, .play-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.5rem; }
+.view-info { margin: 0 auto; color: var(--muted); font-size: 0.8rem; }
+.sel-info { color: var(--muted); font-size: 0.85rem; }
+.reg-box { border-top: 1px solid var(--line); margin-top: 0.8rem; padding-top: 0.8rem; }
+.reg-fields { display: flex; flex-wrap: wrap; align-items: end; gap: 0 1rem; }
+.reg-fields .field { width: 10rem; }
+.reg-fields .check.inline { margin-bottom: 0.9rem; }
+.recs { list-style: none; padding: 0; margin: 0.3rem 0 0; display: grid; gap: 0.3rem; }
+.recs li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.rec-info { font-size: 0.85rem; }
+
+/* 話者 */
+.speakers-wrap { max-width: none; margin: 0; padding: 1rem; display: grid; gap: 1rem; grid-template-columns: 1fr minmax(20rem, 26rem); align-items: start; }
+@media (max-width: 900px) { .speakers-wrap { grid-template-columns: 1fr; } }
+#speakers-table { width: 100%; border-collapse: collapse; }
+#speakers-table th, #speakers-table td { text-align: left; padding: 0.4rem 0.5rem; border-bottom: 1px solid var(--line); }
+#speakers-table th { font-size: 0.8rem; color: var(--muted); font-weight: normal; }
+#speakers-table tbody tr { cursor: pointer; }
+#speakers-table tbody tr:hover { background: var(--accent-soft); }
+#speakers-table tbody tr.selected { background: #f0dccd; }
+#speakers-table tr.withdrawn td { color: #b3261e; }
+.pair { display: flex; gap: 0.6rem; align-items: center; }
+.pair select, .pair input { flex: 1; }
