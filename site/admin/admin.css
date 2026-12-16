@@ -1,4 +1,6 @@
 /* 作業者用ページ。閲覧サイトの style.css を土台に、作業しやすい密度にする。 */
+/* display を指定した要素でも、hidden 属性を付けたら必ず隠す。 */
+[hidden] { display: none !important; }
 body.admin { font-size: 0.9rem; }
 
 .admin-header {
