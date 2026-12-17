@@ -56,7 +56,8 @@ function describeError(e) {
     if (e.status === 401) return "トークンが無効か、期限が切れています。ログインし直してください。";
     if (e.status === 403) return "権限がありません。トークンの設定（Contents の Read and write）を確認してください。";
     if (e.status === 404) return "データが見つかりません。トークンの設定か、担当教員の承認待ちでないかを確認してください。";
-    return `GitHub からエラーが返りました（${e.status}：${e.message}）`;
+    if (e.status >= 500) return `GitHub 側で一時的な不具合が起きました（${e.status}）。少し待ってから、もう一度操作してください。`;
+    return `GitHub からエラーが返りました（${e.status}${e.message ? "：" + e.message : ""}）`;
   }
   return `通信できませんでした（${e.message}）`;
 }
@@ -356,8 +357,10 @@ async function save(ev) {
   try {
     if (editing) {
       const d = await updateEntry(state.editingId, fields);
-      showMsg("form-msg", `保存しました：${d.headword}（${d.id}）`, "ok");
-      renderList();
+      // 保存したら編集を終え、新しい項目の入力に戻る（入力欄を残すと、次の入力で既存の項目を書き換えてしまう）。
+      startNew();
+      showMsg("form-msg", `保存しました：${d.headword}（${d.id}）。続けて新しい項目を入力できます。`, "ok");
+      $("f-headword").focus();
     } else {
       const d = await createEntry(fields);
       startNew({ keep: $("keep").checked });

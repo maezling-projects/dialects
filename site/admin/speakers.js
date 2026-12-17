@@ -28,7 +28,8 @@ function describeError(e) {
   if (e instanceof GitHubError) {
     if (e.status === 401) return "トークンが無効か、期限が切れています。ログインし直してください。";
     if (e.status === 403) return "権限がありません。";
-    return `GitHub からエラーが返りました（${e.status}：${e.message}）`;
+    if (e.status >= 500) return `GitHub 側で一時的な不具合が起きました（${e.status}）。少し待ってから、もう一度操作してください。`;
+    return `GitHub からエラーが返りました（${e.status}${e.message ? "：" + e.message : ""}）`;
   }
   return e?.message ?? String(e);
 }
