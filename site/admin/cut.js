@@ -1,7 +1,7 @@
 // 音声の切り出し：会話全体の WAV から、語・例文を読んだ部分を選んで MP3 にし、データ用リポジトリに登録する。
 // WAV はこのパソコンの中で読むだけで、送るのは切り出した MP3 だけ。
 import { GitHub, GitHubError, bytesToBase64 } from "../assets/github.js";
-import { readWavInfo, readMono, scanWav, findBeeps, findSpeech } from "./wav.js";
+import { FRAME_SEC, readWavInfo, readMono, scanWav, findBeeps, findSpeech } from "./wav.js";
 
 const OWNER = "maezling-projects";
 const REPO = "dialects-data";
@@ -23,9 +23,9 @@ const state = {
   beeps: [],
   beepTime: null, // 録音の中で、記録の t=0 にあたる時刻（秒）
   log: null,
-  cards: [], // [{ entry, target, text, occ: [{ t, tEnd }] }]
+  cards: [], // [{ entry, target, text, occ: [{ t, tEnd }], points: [{ kind, t, show }] }]
   cur: -1,
-  occIndex: 0,
+  occIndex: 0, // 開いている位置（points の番号）
   win: null, // { start, end, samples, buffer }
   view: null, // { a, b }（録音の中の秒）
   sel: null, // { a, b }
@@ -205,12 +205,20 @@ async function openLog(file) {
   }
   state.log = log;
   $("set-select").value = "";
-  const cards = log.cards.map((c) => ({ entry: c.entry, target: c.target, text: c.text, occ: [] }));
+  const cards = log.cards.map((c) => ({ entry: c.entry, target: c.target, text: c.text, occ: [], points: [] }));
   const ev = [...log.events].sort((a, b) => a.t - b.t);
   ev.forEach((e, i) => {
-    if (e.type !== "show" || !cards[e.index]) return;
-    const next = ev[i + 1];
-    cards[e.index].occ.push({ t: e.t, tEnd: next ? next.t : e.t + 30 });
+    const c = cards[e.index];
+    if (!c) return;
+    if (e.type === "show") {
+      // 次のスライドに移るか終わるまで。途中の目印では区切らない。
+      const next = ev.slice(i + 1).find((x) => x.type !== "mark");
+      const show = { t: e.t, tEnd: next ? next.t : Math.max(e.t, ev.at(-1).t) + 30 };
+      c.occ.push(show);
+      c.points.push({ kind: "show", t: e.t, show });
+    } else if (e.type === "mark" && c.occ.length) {
+      c.points.push({ kind: "mark", t: e.t, show: c.occ.at(-1) });
+    }
   });
   state.cards = cards;
   if (log.speaker) $("speaker").value = log.speaker;
@@ -227,7 +235,7 @@ function openSetCards(id) {
   const cards = [];
   for (const item of set.items) {
     const e = state.entries.get(item.entry)?.data;
-    for (const t of item.targets) cards.push({ entry: item.entry, target: t, text: targetText(e, t) ?? "", occ: [] });
+    for (const t of item.targets) cards.push({ entry: item.entry, target: t, text: targetText(e, t) ?? "", occ: [], points: [] });
   }
   state.cards = cards;
   if (set.speaker) $("speaker").value = set.speaker;
@@ -299,6 +307,10 @@ function recordingsOf(card) {
   return (e?.recordings ?? []).filter((r) => r.target === card.target);
 }
 
+function markCount(card) {
+  return card.points.filter((p) => p.kind === "mark").length;
+}
+
 function renderCards() {
   const speaker = $("speaker").value.trim().toUpperCase();
   $("cards-count").textContent = state.cards.length ? `${state.cards.length} 件` : "";
@@ -315,7 +327,7 @@ function renderCards() {
         el(
           "span",
           { class: "cut-card-info" },
-          `${targetLabel(e, c.target)}${c.occ.length > 1 ? `・${c.occ.length} 回表示` : ""}`,
+          `${targetLabel(e, c.target)}${c.occ.length > 1 ? `・${c.occ.length} 回表示` : ""}${markCount(c) ? `・目印 ${markCount(c)}` : ""}`,
           mine ? el("span", { class: "badge done" }, `この話者 登録済み${mine > 1 ? ` ${mine}` : ""}`) : null,
           recs.length > mine ? el("span", { class: "badge" }, `ほかの話者 ${recs.length - mine}`) : null,
         ),
@@ -326,12 +338,14 @@ function renderCards() {
   );
 }
 
-async function selectCard(i, occIndex = 0) {
+// pointIndex を省くと、最初の目印（なければ最初の表示）を開く。
+async function selectCard(i, pointIndex = null) {
   if (i < 0 || i >= state.cards.length) return;
   stop();
   state.cur = i;
-  state.occIndex = occIndex;
   const c = state.cards[i];
+  const occIndex = pointIndex ?? Math.max(0, c.points.findIndex((p) => p.kind === "mark"));
+  state.occIndex = occIndex;
   const e = state.entries.get(c.entry)?.data;
   $("cur-title").textContent = targetText(e, c.target) ?? c.text;
   const sub = [`${e ? e.headword : c.entry} の${targetLabel(e, c.target)}`];
@@ -342,12 +356,18 @@ async function selectCard(i, occIndex = 0) {
   renderOcc();
   renderRecs();
   showMsg("reg-msg", "");
-  const o = c.occ[occIndex];
-  if (o && state.beepTime != null) {
-    const a = state.beepTime + o.t;
-    const b = Math.min(state.beepTime + o.tEnd + 1.5, a + 90);
-    await loadWindow(a - 0.5, b);
-    autoSelect(a);
+  const p = c.points[occIndex];
+  if (p && state.beepTime != null) {
+    const a = state.beepTime + p.t;
+    const end = state.beepTime + p.show.tEnd + 1.5;
+    if (p.kind === "mark") {
+      await loadWindow(a - 2, Math.min(end, a + 20));
+      autoSelect(a, true);
+    } else {
+      // 長く話していたときは初めの 90 秒を開く。続きは「表示していた間」の帯から開ける。
+      await loadWindow(a - 0.5, Math.min(end, a + 90));
+      autoSelect(a, false);
+    }
   } else if (!state.win) {
     await loadWindow(0, Math.min(20, state.info.duration));
   } else {
@@ -360,14 +380,16 @@ async function selectCard(i, occIndex = 0) {
 function renderOcc() {
   const c = state.cards[state.cur];
   const box = $("occ");
-  if (!c || c.occ.length < 2) {
+  if (!c || c.points.length < 2) {
     box.replaceChildren();
     return;
   }
   box.replaceChildren(
-    el("span", {}, "この語・例文は何度か表示されています："),
-    ...c.occ.map((o, k) => {
-      const b = el("button", { type: "button", class: `secondary small${k === state.occIndex ? " on" : ""}` }, `${k + 1}回目`);
+    el("span", {}, "開く位置："),
+    ...c.points.map((p, k) => {
+      const nth = c.points.slice(0, k + 1).filter((x) => x.kind === p.kind).length;
+      const label = p.kind === "mark" ? `目印 ${nth}` : c.occ.length > 1 ? `${nth}回目の表示` : "表示の初め";
+      const b = el("button", { type: "button", class: `secondary small${k === state.occIndex ? " on" : ""}` }, label);
       b.addEventListener("click", () => selectCard(state.cur, k));
       return b;
     }),
@@ -375,11 +397,12 @@ function renderOcc() {
 }
 
 /** 表示した時刻のあとで、最初に声が出ている所を選んでおく。 */
-function autoSelect(shownAt) {
+function autoSelect(shownAt, isMark) {
   const w = state.win;
   const segs = findSpeech(w.samples, state.info.sampleRate);
   const rel = shownAt - w.start;
-  const s = segs.find((x) => x.end > rel + 0.2) ?? segs[0];
+  // 目印のときは、その前から続いている会話を選ばない（押すのが少し遅れた場合だけ、0.5 秒前の話し始めまで認める）。
+  const s = (isMark && segs.find((x) => x.start > rel - 0.5)) || segs.find((x) => x.end > rel + 0.2) || segs[0];
   state.sel = s ? { a: clamp(w.start + s.start - 0.15, w.start, w.end), b: clamp(w.start + s.end + 0.2, w.start, w.end) } : null;
   drawWave();
 }
@@ -437,6 +460,15 @@ function drawWave() {
         g.fillText(`${i + 1}`, x(t) + 3 * dpr, 12 * dpr);
       }),
     );
+    state.cards.forEach((c, i) =>
+      c.points.forEach((p) => {
+        const t = state.beepTime + p.t;
+        if (p.kind !== "mark" || t < a || t > b) return;
+        g.fillStyle = i === state.cur ? "#7a3fa0" : "#9a8f84";
+        g.fillRect(x(t), 0, 2 * dpr, h);
+        g.fillText("目印", x(t) + 4 * dpr, h - 5 * dpr);
+      }),
+    );
   }
   const sr = state.info.sampleRate;
   const s = win.samples;
@@ -461,33 +493,54 @@ function drawWave() {
   $("sel-info").textContent = state.sel ? `選んだ範囲：${fmtTime(state.sel.a)} 〜 ${fmtTime(state.sel.b)}（${(state.sel.b - state.sel.a).toFixed(2)} 秒）` : "範囲が選ばれていません";
 }
 
+/** いま開いている位置の、表示していた間（録音の中の秒）。短いか、分からなければ null。 */
+function currentSpan() {
+  const p = state.cards[state.cur]?.points[state.occIndex];
+  if (!p || state.beepTime == null || !state.info) return null;
+  const a = clamp(state.beepTime + p.show.t, 0, state.info.duration);
+  const b = clamp(state.beepTime + p.show.tEnd, 0, state.info.duration);
+  return b - a > 25 ? { a, b } : null;
+}
+
 function drawOverview() {
-  const cv = $("overview");
+  if (!state.info) return;
+  drawStrip($("overview"), 0, state.info.duration);
+  const span = currentSpan();
+  $("span-box").hidden = !span;
+  if (!span) return;
+  $("span-info").textContent = `この語・例文を表示していた間：${fmtTime(span.a)} 〜 ${fmtTime(span.b)}（クリックすると、その近くを下に開きます）`;
+  drawStrip($("span"), span.a, span.b);
+}
+
+/** 録音の t0〜t1 秒を、音の大きさの帯として描く。 */
+function drawStrip(cv, t0, t1) {
   const { w, h, dpr } = canvasSize(cv);
   const g = cv.getContext("2d");
   g.fillStyle = "#f6f1ea";
   g.fillRect(0, 0, w, h);
   if (!state.scan) return;
   const { peak } = state.scan;
-  const dur = state.info.duration;
-  const x = (t) => (t / dur) * w;
+  const x = (t) => ((t - t0) / (t1 - t0)) * w;
   if (state.win) {
     g.fillStyle = "rgba(196, 98, 45, 0.25)";
     g.fillRect(x(state.win.start), 0, Math.max(2 * dpr, x(state.win.end) - x(state.win.start)), h);
   }
   g.fillStyle = "#8c7b6b";
-  const per = peak.length / w;
+  const first = t0 / FRAME_SEC;
+  const per = (Math.min(peak.length, t1 / FRAME_SEC) - first) / w;
   for (let px = 0; px < w; px++) {
     let m = 0;
-    for (let i = Math.floor(px * per), j = Math.floor((px + 1) * per); i < j; i++) if (peak[i] > m) m = peak[i];
+    for (let i = Math.floor(first + px * per), j = Math.max(i + 1, Math.floor(first + (px + 1) * per)); i < j; i++) if (peak[i] > m) m = peak[i];
     const hh = Math.max(1, m * (h - 4));
     g.fillRect(px, (h - hh) / 2, 1, hh);
   }
   if (state.beepTime != null) {
     for (const c of state.cards)
-      for (const o of c.occ) {
-        g.fillStyle = "rgba(29, 107, 47, 0.6)";
-        g.fillRect(x(state.beepTime + o.t), h - 8 * dpr, dpr, 8 * dpr);
+      for (const p of c.points) {
+        const isMark = p.kind === "mark";
+        g.fillStyle = isMark ? "#7a3fa0" : "rgba(29, 107, 47, 0.6)";
+        const len = (isMark ? 14 : 8) * dpr;
+        g.fillRect(x(state.beepTime + p.t), h - len, (isMark ? 2 : 1) * dpr, len);
       }
     g.fillStyle = "#b3261e";
     g.fillRect(x(state.beepTime) - dpr, 0, 2 * dpr, h);
@@ -551,10 +604,9 @@ function onWaveUp(ev) {
   drawWave();
 }
 
-function onOverviewClick(ev) {
-  if (!state.info) return;
-  const r = $("overview").getBoundingClientRect();
-  const t = ((ev.clientX - r.left) / r.width) * state.info.duration;
+function onStripClick(ev, t0, t1) {
+  const r = ev.currentTarget.getBoundingClientRect();
+  const t = t0 + ((ev.clientX - r.left) / r.width) * (t1 - t0);
   stop();
   loadWindow(t - 3, t + 17).then(() => {
     state.playhead = clamp(t, 0, state.info.duration);
@@ -871,7 +923,11 @@ function bindEvents() {
   wave.addEventListener("pointermove", onWaveMove);
   wave.addEventListener("pointerup", onWaveUp);
   wave.addEventListener("pointercancel", () => (drag = null));
-  $("overview").addEventListener("click", onOverviewClick);
+  $("overview").addEventListener("click", (ev) => state.info && onStripClick(ev, 0, state.info.duration));
+  $("span").addEventListener("click", (ev) => {
+    const s = currentSpan();
+    if (s) onStripClick(ev, s.a, s.b);
+  });
   $("play-sel").addEventListener("click", playSel);
   $("stop").addEventListener("click", stop);
   $("zoom").addEventListener("click", () => {

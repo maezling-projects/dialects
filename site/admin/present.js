@@ -70,6 +70,7 @@
   let index = -1; // -1：開始画面、cards.length：終了画面
   let running = false;
   let t0 = 0;
+  let marks = 0; // いま出している1枚に付けた目印の数
   let log = null;
   let saved = true;
 
@@ -133,6 +134,7 @@
         el("li", {}, "録音を始めてください（パソコンとスマートフォンの両方）。"),
         el("li", {}, "［開始］を押すと、画面がいっぱいに広がり、合図の音が鳴ってから1枚目が出ます。"),
         el("li", {}, "次へ：→ キー・スペース・画面の右半分をクリック。戻る：← キー・画面の左半分をクリック。"),
+        el("li", {}, "語や例文を発音してもらう直前に M キーを押すと、目印が付きます（画面の左下に小さく出ます）。言い直しのたびに押せます。あとで音声を切り出すとき、その位置をすぐに開けます。"),
         el("li", {}, "終わったら［記録を保存］を押してください。どの語を何秒に見せたかのファイルが保存されます。"),
       ),
       el("label", { class: "pr-check" }, beepBox, " 合図の音を鳴らす（録音と記録の時刻を合わせるため。ふつうは入れたまま）"),
@@ -149,6 +151,7 @@
       card.sub ? el("p", { class: "pr-sub" }, card.sub) : null,
       el("p", { class: "pr-main", lang: "ja" }, card.main),
       data.options.gloss && card.gloss ? el("p", { class: "pr-gloss" }, card.gloss) : null,
+      el("p", { class: "pr-mark", hidden: marks === 0 }, `目印 ${marks}`),
       el("p", { class: "pr-count" }, `${index + 1} / ${data.cards.length}`),
     );
   }
@@ -187,6 +190,7 @@
   function go(i) {
     if (!running) return;
     index = Math.max(0, Math.min(i, data.cards.length));
+    marks = 0;
     if (index < data.cards.length) {
       const c = data.cards[index];
       record({ type: "show", index, entry: c.entry, target: c.target, text: c.main });
@@ -194,6 +198,18 @@
       record({ type: "end" });
     }
     render();
+  }
+
+  // 発音の直前に付ける目印。画面は切り替えず、時刻だけを残す。
+  function mark() {
+    if (!running || index < 0 || index >= data.cards.length) return;
+    const c = data.cards[index];
+    record({ type: "mark", index, entry: c.entry, target: c.target });
+    marks++;
+    const m = root.querySelector(".pr-mark");
+    if (!m) return;
+    m.textContent = `目印 ${marks}`;
+    m.hidden = false;
   }
 
   function begin() {
@@ -230,6 +246,12 @@
   function onKey(ev) {
     if (!root || index < 0 || !running) return;
     if (ev.target instanceof HTMLButtonElement && (ev.key === " " || ev.key === "Enter")) return;
+    // 日本語入力がオンだと key が "Process" になるので、キーの位置（code）でも見る。
+    if ((ev.code === "KeyM" || ev.key === "m" || ev.key === "M") && !ev.ctrlKey && !ev.altKey && !ev.metaKey) {
+      ev.preventDefault();
+      if (!ev.repeat) mark();
+      return;
+    }
     const next = ["ArrowRight", "ArrowDown", "PageDown", " ", "Enter"];
     const prev = ["ArrowLeft", "ArrowUp", "PageUp", "Backspace"];
     if (next.includes(ev.key)) {
