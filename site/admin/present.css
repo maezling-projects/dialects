@@ -37,7 +37,10 @@
   padding: 3vh 3vw 3rem; text-align: center; cursor: default; user-select: none;
 }
 .pr-main { margin: 0; font-weight: bold; line-height: 1.35; overflow-wrap: anywhere; }
-.pr-head .pr-main { font-size: min(18vw, 30vh); line-height: 1.15; }
+/* 語を単独で示すとき：読みを大きく、見出し語をその下に括弧で。どちらも改行しない（--word は present.js が決める）。 */
+.pr-head .pr-main { font-size: calc(min(18vw, 30vh) * var(--word, 1)); line-height: 1.15; }
+.pr-alt { margin: 1vh 0 0; font-size: calc(min(9.5vw, 16vh) * var(--word, 1)); line-height: 1.2; color: #4a413a; }
+.pr-head .pr-main, .pr-alt { max-width: 94vw; white-space: nowrap; overflow-wrap: normal; }
 /* 例文：改行してよい所（text.js が入れる <wbr> と句読点の後）だけで折り返し、行は横幅いっぱいまで使う。
    長い語が入りきらないときだけ、行の端で折り返す（fill）。--fit は大きさの割合（どちらも present.js が決める）。 */
 .pr-example .pr-main {
@@ -72,9 +75,9 @@
     position: relative;
   }
   .print-card:last-child { break-after: auto; }
-  .print-card .pr-main { font-size: 96pt; }
+  .print-card .pr-main { font-size: min(96pt, 265mm / var(--chars, 1)); }
   .print-card.pr-example .pr-main { font-size: 40pt; text-align: left; }
-  .print-card .pr-sub { font-size: 32pt; margin-bottom: 8mm; color: #000; }
+  .print-card .pr-alt { font-size: min(52pt, 150mm / var(--chars, 1)); margin-top: 4mm; color: #000; }
   .print-card .pr-gloss { font-size: 18pt; margin-top: 12mm; color: #333; }
   .print-card .print-foot { position: absolute; bottom: 0; right: 0; font-size: 9pt; color: #555; }
 }

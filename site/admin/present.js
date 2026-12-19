@@ -2,7 +2,8 @@
 // 作業者用ページから使うほか、「持ち出し用ファイル」（1つの HTML）にそのまま埋め込んで、
 // インターネットのない場所でも使えるようにしてある。そのため ES モジュールにせず、外部のファイルも読まない。
 //
-// 使い方：Presenter.open({ title, speaker, setId, cards: [{ entry, target, main, sub, gloss }] })
+// 使い方：Presenter.open({ title, speaker, setId, cards: [{ entry, target, main, sub, gloss, text }] })
+// main：大きく見せる文字（語なら読み）、sub：下に括弧で添える見出し語、text：記録に残す文字（省くと main）
 // 持ち出し用ファイルでは window.PRESENT_DATA があれば読み込み後すぐに開始画面を出す。
 
 (function () {
@@ -166,7 +167,8 @@
   // 文字の大きさと折り返し方を、1枚ごとに画面に合わせる。--fit は標準の大きさに対する割合。
   // 例文：語の途中で切らずに収まる大きさを探す。そのためにかなり小さくなるときは、
   //       大きさを優先し、横幅いっぱいまで使って折り返す（fill）。
-  // 語を単独で示すとき：語の大きさは変えず、意味だけを小さくする。
+  // 語を単独で示すとき：必ず1行にする。横幅に入りきらない長い語だけ縮める（--word）。
+  //       高さが足りないときは、意味だけを小さくする。
   function fit() {
     const card = root?.querySelector(".pr-card");
     const main = card?.querySelector(".pr-main");
@@ -181,6 +183,9 @@
     };
     const tall = () => card.scrollHeight <= root.clientHeight;
     if (card.classList.contains("pr-head")) {
+      card.style.setProperty("--word", 1);
+      const ratio = Math.min(1, ...[...card.querySelectorAll(".pr-main, .pr-alt")].map((p) => p.clientWidth / p.scrollWidth));
+      if (ratio < 1) card.style.setProperty("--word", Math.floor(ratio * 98) / 100);
       largest(50, tall);
       return;
     }
@@ -198,8 +203,8 @@
     return el(
       "div",
       { class: `pr-card ${isHead ? "pr-head" : "pr-example"}` },
-      card.sub ? el("p", { class: "pr-sub" }, card.sub) : null,
       el("p", { class: "pr-main", lang: "ja" }, ...mainNodes(card)),
+      card.sub ? el("p", { class: "pr-alt", lang: "ja" }, `（${card.sub}）`) : null,
       data.options.gloss && card.gloss ? el("p", { class: "pr-gloss" }, card.gloss) : null,
       el("p", { class: "pr-mark", hidden: marks === 0 }, `目印 ${marks}`),
       el("p", { class: "pr-count" }, `${index + 1} / ${data.cards.length}`),
@@ -244,7 +249,7 @@
     marks = 0;
     if (index < data.cards.length) {
       const c = data.cards[index];
-      record({ type: "show", index, entry: c.entry, target: c.target, text: c.main });
+      record({ type: "show", index, entry: c.entry, target: c.target, text: c.text ?? c.main });
     } else {
       record({ type: "end" });
     }
@@ -282,7 +287,7 @@
       started_at: started.toISOString(),
       beep: data.options.beep,
       beep_note: data.options.beep ? "t=0 は合図音の鳴り始め（1000 Hz、0.3 秒）" : "合図音なし。t=0 は［開始］を押した時刻",
-      cards: data.cards.map(({ entry, target, main }) => ({ entry, target, text: main })),
+      cards: data.cards.map(({ entry, target, main, text }) => ({ entry, target, text: text ?? main })),
       events: [],
     };
     // t=0 は合図音の鳴り始め。音を準備してから時刻を取る（準備に時間がかかることがあるため）。

@@ -302,8 +302,9 @@ function cardsOf(set) {
     if (!e) continue;
     for (const t of item.targets) {
       if (t === "headword") {
-        const sub = e.reading && e.reading !== e.headword ? e.reading : "";
-        cards.push({ entry: e.id, target: t, main: e.headword, sub, gloss: e.meaning ?? "" });
+        // 見出し語は語源的な漢字表記のことがあるので、話者には読みを主に見せる。
+        const main = e.reading || e.headword;
+        cards.push({ entry: e.id, target: t, main, sub: main !== e.headword ? e.headword : "", text: e.headword, gloss: e.meaning ?? "" });
       } else {
         const ex = (e.examples ?? []).find((x) => x.id === t);
         if (ex) cards.push({ entry: e.id, target: t, main: ex.text, sub: "", gloss: ex.translation ?? "", words: [e.headword, e.reading].filter(Boolean) });
@@ -345,16 +346,19 @@ function printCards() {
   }
   const foot = `${d.title}${d.speaker ? `（${d.speaker}）` : ""}`;
   $("print-cards").replaceChildren(
-    ...d.cards.map((c, i) =>
-      el(
+    ...d.cards.map((c, i) => {
+      const card = el(
         "section",
         { class: `print-card ${c.target === "headword" ? "pr-head" : "pr-example"}` },
-        c.sub ? el("p", { class: "pr-sub" }, c.sub) : null,
         el("p", { class: "pr-main" }, ...window.Presenter.mainNodes(c)),
+        c.sub ? el("p", { class: "pr-alt" }, `（${c.sub}）`) : null,
         c.gloss ? el("p", { class: "pr-gloss" }, c.gloss) : null,
         el("p", { class: "print-foot" }, `${foot}　${i + 1} / ${d.cards.length}`),
-      ),
-    ),
+      );
+      // 長い語も1行に収まるよう、字数から文字の大きさを決める（present.css）。
+      if (c.target === "headword") card.style.setProperty("--chars", Math.max([...c.main].length, [...c.sub].length + 2));
+      return card;
+    }),
   );
   window.print();
 }
