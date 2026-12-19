@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>語彙集</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script src="../assets/text.js" defer></script>
+  <script src="../assets/viewer.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <p class="crumb"><a href="../">方言語彙集</a></p>
+    <h1 id="title">語彙集</h1>
+    <p id="description" class="lead"></p>
+  </header>
+
+  <main>
+    <section class="controls" aria-label="検索と絞り込み">
+      <label class="search">
+        <span class="visually-hidden">ことばを探す</span>
+        <input id="q" type="search" placeholder="ことば・読み・意味で探す" autocomplete="off">
+      </label>
+      <div class="filters">
+        <label>品詞
+          <select id="pos"><option value="">すべて</option></select>
+        </label>
+      </div>
+      <nav id="kana" class="kana" aria-label="五十音"></nav>
+    </section>
+
+    <p id="count" class="count" aria-live="polite"></p>
+    <ol id="entries" class="entries"></ol>
+    <p id="error" class="error" hidden></p>
+  </main>
+
+  <footer class="site-footer">
+    <p>説明文は <a href="https://creativecommons.org/licenses/by-nc/4.0/deed.ja">クリエイティブ・コモンズ 表示-非営利 4.0（CC BY-NC 4.0）</a> で公開しています。</p>
+    <p>音声の利用には<a href="terms.html">利用条件</a>があります。音声ファイルの再配布・転載はできません。</p>
+    <p id="credit"></p>
+  </footer>
+</body>
+</html>

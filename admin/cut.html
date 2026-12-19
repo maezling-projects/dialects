@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>音声の切り出し — 方言語彙集 作業者用ページ</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="admin.css">
+  <script src="../assets/vendor/lamejs/lame.min.js"></script>
+  <script src="../assets/text.js"></script>
+  <script type="module" src="cut.js"></script>
+</head>
+<body class="admin">
+  <header class="admin-header">
+    <h1>方言語彙集 作業者用ページ</h1>
+    <nav class="admin-nav">
+      <a href="./">項目の入力</a>
+      <a href="sessions.html">提示セット</a>
+      <a href="cut.html" aria-current="page">音声の切り出し</a>
+      <a href="speakers.html">話者</a>
+    </nav>
+    <div id="who" class="who" hidden>
+      <span id="who-name"></span>
+    </div>
+  </header>
+
+  <section id="need-login" class="panel login" hidden>
+    <h2>ログインしてください</h2>
+    <p id="login-msg" class="msg">「<a href="./">項目の入力</a>」の画面でログインしてから、上の「音声の切り出し」を開いてください。</p>
+  </section>
+
+  <main id="app" class="cut" hidden>
+    <section class="panel cut-open" aria-labelledby="open-title">
+      <div class="list-head">
+        <h2 id="open-title">ファイルを開く</h2>
+        <select id="region" aria-label="地域"></select>
+      </div>
+      <div class="open-grid">
+        <label class="field">録音（WAV） <span class="req">必須</span>
+          <input id="wav-file" type="file" accept=".wav,audio/wav,audio/x-wav">
+          <span class="hint">パソコンで録った WAV ファイル。ファイルはこのパソコンの中で読むだけで、送信はしません。</span>
+        </label>
+        <label class="field">提示の記録
+          <input id="log-file" type="file" accept=".json,application/json">
+          <span class="hint">「提示記録_」で始まるファイル。語や例文の位置を自動で探します。提示画面で録音した WAV には記録も入っているので、選ばなくてかまいません。</span>
+        </label>
+        <label class="field">記録がないとき：提示セット
+          <select id="set-select"><option value="">（選ばない）</option></select>
+          <span class="hint">記録をなくしたときは、使ったセットを選んでください。位置は自分で探します。</span>
+        </label>
+      </div>
+      <p id="open-msg" class="msg" role="status"></p>
+      <div id="scan-bar" class="scan-bar" hidden><div></div></div>
+    </section>
+
+    <div id="work" class="cut-work" hidden>
+      <section class="panel cut-cards" aria-labelledby="cards-title">
+        <h2 id="cards-title">語・例文 <span id="cards-count" class="count"></span></h2>
+        <ol id="cards" class="cut-card-list"></ol>
+      </section>
+
+      <section class="panel cut-main" aria-labelledby="cur-title">
+        <div class="beep-line">
+          <span id="beep-info"></span>
+          <select id="beep-select" aria-label="合図音の候補" hidden></select>
+          <button id="beep-here" type="button" class="secondary small">再生位置を合図音にする</button>
+          <button id="align-reset" type="button" class="secondary small" hidden>語の位置合わせを取り消す</button>
+        </div>
+        <canvas id="overview" class="overview" height="56" aria-label="録音全体"></canvas>
+
+        <h2 id="cur-title" class="cur-title"></h2>
+        <p id="cur-sub" class="cur-sub"></p>
+        <div id="occ" class="occ"></div>
+        <div id="span-box" class="span-box" hidden>
+          <p id="span-info" class="span-info"></p>
+          <canvas id="span" class="overview span" height="44" aria-label="この語・例文を表示していた間"></canvas>
+        </div>
+
+        <canvas id="wave" class="wave" height="180" aria-label="波形。ドラッグして範囲を選ぶ"></canvas>
+        <div class="wave-tools">
+          <button id="ext-before" type="button" class="secondary small">← 5 秒前まで広げる</button>
+          <span id="view-info" class="view-info"></span>
+          <button id="zoom" type="button" class="secondary small">選んだ所を拡大</button>
+          <button id="ext-after" type="button" class="secondary small">5 秒後まで広げる →</button>
+        </div>
+
+        <div class="play-tools">
+          <button id="play-sel" type="button" class="primary">▶ 選んだ所を聞く</button>
+          <button id="stop" type="button" class="secondary">■ 止める</button>
+          <span id="sel-info" class="sel-info"></span>
+          <button id="align" type="button" class="secondary small" hidden title="選んだ範囲を、この語を読んだ所とみて、記録と録音の時刻を合わせます">この語の位置で合わせる</button>
+        </div>
+        <p class="hint-text">波形をドラッグして、読み上げの部分だけを選びます。選んだ範囲の端をドラッグすると広げたり狭めたりできます。波形をクリックすると、そこから再生します。スペースキーでも「選んだ所を聞く」ができます。</p>
+
+        <div class="reg-box">
+          <div id="speaker-quick" class="occ" hidden></div>
+          <div class="reg-fields">
+            <label class="field">話者番号 <span class="req">必須</span>
+              <input id="speaker" list="speaker-list" placeholder="例：S01" autocomplete="off">
+              <datalist id="speaker-list"></datalist>
+            </label>
+            <label class="field">録音日 <span class="req">必須</span>
+              <input id="rec-date" type="date">
+            </label>
+            <label class="check inline"><input id="normalize" type="checkbox" checked> 音量をそろえる</label>
+          </div>
+          <div class="actions">
+            <button id="register" type="button" class="primary">この部分を登録する</button>
+            <button id="next-card" type="button" class="secondary">次の語・例文へ</button>
+          </div>
+          <p id="reg-msg" class="msg" role="status"></p>
+        </div>
+
+        <h3 class="sub-title">登録済みの音声</h3>
+        <ul id="recs" class="recs"></ul>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
