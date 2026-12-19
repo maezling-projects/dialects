@@ -143,13 +143,49 @@
     );
   }
 
+  /** 例文は読み仮名を振り、語の途中で改行しないようにする。語を単独で示すときはそのまま。 */
+  function mainNodes(card) {
+    if (card.target === "headword") return [card.main];
+    return DialectText.nodes(card.main, { wrap: true, words: card.words });
+  }
+
+  // 文字の大きさと折り返し方を、1枚ごとに画面に合わせる。--fit は標準の大きさに対する割合。
+  // 例文：語の途中で切らずに収まる大きさを探す。そのためにかなり小さくなるときは、
+  //       大きさを優先し、横幅いっぱいまで使って折り返す（fill）。
+  // 語を単独で示すとき：語の大きさは変えず、意味だけを小さくする。
+  function fit() {
+    const card = root?.querySelector(".pr-card");
+    const main = card?.querySelector(".pr-main");
+    if (!main) return;
+    const largest = (min, ok) => {
+      for (let k = 100; k > min; k -= 2) {
+        card.style.setProperty("--fit", k / 100);
+        if (ok()) return k;
+      }
+      card.style.setProperty("--fit", min / 100);
+      return ok() ? min : 0;
+    };
+    const tall = () => card.scrollHeight <= root.clientHeight;
+    if (card.classList.contains("pr-head")) {
+      largest(50, tall);
+      return;
+    }
+    main.classList.add("fill");
+    const filled = largest(45, tall);
+    main.classList.remove("fill");
+    const whole = largest(45, () => tall() && main.scrollWidth <= main.clientWidth + 1);
+    if (whole && (whole >= 74 || whole >= filled - 10)) return;
+    main.classList.add("fill");
+    card.style.setProperty("--fit", (filled || 45) / 100);
+  }
+
   function cardScreen(card) {
     const isHead = card.target === "headword";
     return el(
       "div",
       { class: `pr-card ${isHead ? "pr-head" : "pr-example"}` },
       card.sub ? el("p", { class: "pr-sub" }, card.sub) : null,
-      el("p", { class: "pr-main", lang: "ja" }, card.main),
+      el("p", { class: "pr-main", lang: "ja" }, ...mainNodes(card)),
       data.options.gloss && card.gloss ? el("p", { class: "pr-gloss" }, card.gloss) : null,
       el("p", { class: "pr-mark", hidden: marks === 0 }, `目印 ${marks}`),
       el("p", { class: "pr-count" }, `${index + 1} / ${data.cards.length}`),
@@ -185,6 +221,7 @@
           el("button", { type: "button", class: "pr-link", onclick: finish }, "終了する"))
       : null;
     root.replaceChildren(...[body, bar].filter(Boolean));
+    fit();
   }
 
   function go(i) {
@@ -330,7 +367,8 @@
   }
 
   window.addEventListener("beforeunload", onBeforeUnload);
-  window.Presenter = { open };
+  window.addEventListener("resize", fit);
+  window.Presenter = { open, mainNodes };
 
   if (window.PRESENT_DATA) {
     const start = () => open({ ...window.PRESENT_DATA, standalone: true });

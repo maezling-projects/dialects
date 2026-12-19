@@ -225,7 +225,7 @@ function renderItems() {
         const ex = t === "headword" ? null : e.examples.find((x) => x.id === t);
         const box = el("input", { type: "checkbox", checked: item.targets.includes(t) });
         box.addEventListener("change", () => toggleTarget(item, t, box.checked));
-        return el("label", { class: "target" }, box, " ", t === "headword" ? el("b", {}, e.headword) : `例文：${ex.text}`);
+        return el("label", { class: "target" }, box, " ", ...(t === "headword" ? [el("b", {}, e.headword)] : ["例文：", ...DialectText.nodes(ex.text)]));
       });
       const tools = el(
         "span",
@@ -291,7 +291,7 @@ function cardsOf(set) {
         cards.push({ entry: e.id, target: t, main: e.headword, sub, gloss: e.meaning ?? "" });
       } else {
         const ex = (e.examples ?? []).find((x) => x.id === t);
-        if (ex) cards.push({ entry: e.id, target: t, main: ex.text, sub: "", gloss: ex.translation ?? "" });
+        if (ex) cards.push({ entry: e.id, target: t, main: ex.text, sub: "", gloss: ex.translation ?? "", words: [e.headword, e.reading].filter(Boolean) });
       }
     }
   }
@@ -335,7 +335,7 @@ function printCards() {
         "section",
         { class: `print-card ${c.target === "headword" ? "pr-head" : "pr-example"}` },
         c.sub ? el("p", { class: "pr-sub" }, c.sub) : null,
-        el("p", { class: "pr-main" }, c.main),
+        el("p", { class: "pr-main" }, ...window.Presenter.mainNodes(c)),
         c.gloss ? el("p", { class: "pr-gloss" }, c.gloss) : null,
         el("p", { class: "print-foot" }, `${foot}　${i + 1} / ${d.cards.length}`),
       ),
@@ -352,13 +352,14 @@ async function exportFile() {
     return;
   }
   try {
-    const [js, css] = await Promise.all(
-      ["present.js", "present.css"].map(async (f) => {
+    const [text, present, css] = await Promise.all(
+      ["../assets/text.js", "present.js", "present.css"].map(async (f) => {
         const res = await fetch(f, { cache: "no-cache" });
         if (!res.ok) throw new Error(`${f} を読めませんでした（${res.status}）`);
         return res.text();
       }),
     );
+    const js = `${text}\n${present}`;
     const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
     // </script> などが紛れても壊れないよう、JSON の < はエスケープする。
     const json = JSON.stringify({ ...d, exported_at: new Date().toISOString() }).replace(/</g, "\\u003c");

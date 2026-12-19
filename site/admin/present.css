@@ -28,14 +28,23 @@
 .pr-card {
   width: 100%; min-height: 100%; box-sizing: border-box;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
-  padding: 4vh 5vw; text-align: center; cursor: default; user-select: none;
+  padding: 3vh 3vw 3rem; text-align: center; cursor: default; user-select: none;
 }
-/* auto-phrase：日本語を文節の切れ目で折り返す（対応していないブラウザでは通常の折り返し）。 */
-.pr-main { margin: 0; font-weight: bold; line-height: 1.35; word-break: auto-phrase; overflow-wrap: break-word; text-wrap: pretty; }
-.pr-head .pr-main { font-size: min(18vw, 30vh); }
-.pr-example .pr-main { font-size: min(7.5vw, 12vh); text-align: left; max-width: 90vw; }
-.pr-sub { margin: 0 0 2vh; font-size: min(6vw, 8vh); color: #4a413a; }
-.pr-gloss { margin: 5vh 0 0; font-size: min(3.6vw, 5vh); color: #6b6158; max-width: 85vw; }
+.pr-main { margin: 0; font-weight: bold; line-height: 1.35; overflow-wrap: anywhere; }
+.pr-head .pr-main { font-size: min(18vw, 30vh); line-height: 1.15; }
+/* 例文：改行してよい所（text.js が入れる <wbr> と句読点の後）だけで折り返し、行は横幅いっぱいまで使う。
+   長い語が入りきらないときだけ、行の端で折り返す（fill）。--fit は大きさの割合（どちらも present.js が決める）。 */
+.pr-example .pr-main {
+  font-size: calc(min(9.5vw, 17vh) * var(--fit, 1)); line-height: 1.4; text-align: left; max-width: 94vw;
+  word-break: keep-all; overflow-wrap: normal; text-wrap: wrap;
+}
+.pr-example .pr-main.fill { word-break: normal; line-break: strict; overflow-wrap: anywhere; }
+.pr-main:has(ruby) { line-height: 1.75 !important; }
+.pr-main ruby { white-space: nowrap; ruby-align: center; }
+.pr-main rt { font-size: 0.45em; line-height: 1.1; }
+.pr-sub { margin: 0 0 1vh; line-height: 1.2; font-size: min(6vw, 8vh); color: #4a413a; }
+.pr-gloss { margin: 4vh 0 0; font-size: calc(min(5vw, 8vh) * var(--fit, 1)); line-height: 1.4; color: #4a413a; max-width: 92vw; white-space: pre-line; }
+.pr-head .pr-gloss { margin-top: 2vh; }
 .pr-count { position: fixed; right: 1.2rem; bottom: 0.8rem; margin: 0; font-size: 1rem; color: #a89e92; }
 .pr-mark { position: fixed; left: 1.2rem; bottom: 0.8rem; margin: 0; font-size: 1rem; color: #a89e92; }
 .pr-mark[hidden] { display: none; }

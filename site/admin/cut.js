@@ -88,6 +88,11 @@ function targetLabel(entry, target) {
   return i >= 0 ? `例文${i + 1}` : "例文";
 }
 
+/** 画面に出す語・例文。例文の読み仮名は文字の上に振る。 */
+function targetNodes(text, target) {
+  return target === "headword" ? [text] : DialectText.nodes(text);
+}
+
 function targetText(entry, target) {
   if (!entry) return null;
   if (target === "headword") return entry.headword;
@@ -323,7 +328,7 @@ function renderCards() {
       const b = el(
         "button",
         { type: "button", class: `cut-card${i === state.cur ? " selected" : ""}${missing ? " missing" : ""}` },
-        el("span", { class: "cut-card-text" }, missing ? `${c.text}（項目か例文が削除されています）` : targetText(e, c.target)),
+        el("span", { class: "cut-card-text" }, ...(missing ? [`${DialectText.flat(c.text)}（項目か例文が削除されています）`] : targetNodes(targetText(e, c.target), c.target))),
         el(
           "span",
           { class: "cut-card-info" },
@@ -347,9 +352,9 @@ async function selectCard(i, pointIndex = null) {
   const occIndex = pointIndex ?? Math.max(0, c.points.findIndex((p) => p.kind === "mark"));
   state.occIndex = occIndex;
   const e = state.entries.get(c.entry)?.data;
-  $("cur-title").textContent = targetText(e, c.target) ?? c.text;
+  $("cur-title").replaceChildren(...targetNodes(targetText(e, c.target) ?? c.text, c.target));
   const sub = [`${e ? e.headword : c.entry} の${targetLabel(e, c.target)}`];
-  if (e && c.text && targetText(e, c.target) !== c.text) sub.push(`調査のときの表示：${c.text}`);
+  if (e && c.text && targetText(e, c.target) !== c.text) sub.push(`調査のときの表示：${c.target === "headword" ? c.text : DialectText.flat(c.text)}`);
   $("cur-sub").textContent = sub.join("　");
   renderCards();
   $("cards").children[i]?.firstElementChild.scrollIntoView({ block: "nearest" });

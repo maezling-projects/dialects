@@ -103,7 +103,7 @@ function renderEntry(entry) {
       return el(
         "li",
         { class: "example" },
-        el("p", { class: "example-text" }, ex.text),
+        el("p", { class: "example-text", lang: "ja" }, ...DialectText.nodes(ex.text)),
         ex.translation ? el("p", { class: "translation" }, ex.translation) : null,
         playButtons(recs, "例文", numbered),
       );
@@ -141,7 +141,7 @@ function renderEntry(entry) {
 
   for (const e of entries) {
     e._row = kanaRow(e.reading);
-    e._text = normalize([e.headword, e.reading, e.meaning, e.usage, e.notes, ...e.examples.flatMap((x) => [x.text, x.translation])].join("\n"));
+    e._text = normalize([e.headword, e.reading, e.meaning, e.usage, e.notes, ...e.examples.flatMap((x) => [DialectText.searchText(x.text), x.translation])].join("\n"));
   }
 
   const posSelect = document.getElementById("pos");

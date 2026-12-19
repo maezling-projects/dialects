@@ -176,7 +176,16 @@ function exampleRow(ex = { id: "", text: "", translation: "" }) {
   const tr = el("input", { value: ex.translation ?? "", placeholder: "共通語訳", "aria-label": "共通語訳" });
   const rm = el("button", { type: "button", class: "link danger-text" }, "この例文を消す");
   rm.addEventListener("click", () => li.remove());
-  li.append(text, tr, rm);
+  // 読み仮名などの記号を使ったときだけ、見え方を下に出す。
+  const preview = el("p", { class: "ruby-preview", lang: "ja" });
+  const update = () => {
+    const marked = DialectText.parse(text.value).some((p) => p.ruby || p.keep);
+    preview.hidden = !marked;
+    if (marked) preview.replaceChildren("見え方：", ...DialectText.nodes(text.value));
+  };
+  text.addEventListener("input", update);
+  update();
+  li.append(text, preview, tr, rm);
   return li;
 }
 
