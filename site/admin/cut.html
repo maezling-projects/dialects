@@ -65,6 +65,7 @@
           <span id="beep-info"></span>
           <select id="beep-select" aria-label="合図音の候補" hidden></select>
           <button id="beep-here" type="button" class="secondary small">再生位置を合図音にする</button>
+          <button id="align-reset" type="button" class="secondary small" hidden>語の位置合わせを取り消す</button>
         </div>
         <canvas id="overview" class="overview" height="56" aria-label="録音全体"></canvas>
 
@@ -88,6 +89,7 @@
           <button id="play-sel" type="button" class="primary">▶ 選んだ所を聞く</button>
           <button id="stop" type="button" class="secondary">■ 止める</button>
           <span id="sel-info" class="sel-info"></span>
+          <button id="align" type="button" class="secondary small" hidden title="選んだ範囲を、この語を読んだ所とみて、記録と録音の時刻を合わせます">この語の位置で合わせる</button>
         </div>
         <p class="hint-text">波形をドラッグして、読み上げの部分だけを選びます。選んだ範囲の端をドラッグすると広げたり狭めたりできます。波形をクリックすると、そこから再生します。スペースキーでも「選んだ所を聞く」ができます。</p>
 

@@ -22,6 +22,7 @@ const state = {
   scan: null, // { peak, tone }
   beeps: [],
   beepTime: null, // 録音の中で、記録の t=0 にあたる時刻（秒）
+  anchors: [], // 語の位置から時刻を合わせたときの手がかり [{ key, hi, lo }]
   log: null,
   logFromWav: false, // log が WAV に入っていたものか
   cards: [], // [{ entry, target, text, occ: [{ t, tEnd }], points: [{ kind, t, show }] }]
@@ -294,6 +295,79 @@ function openSetCards(id) {
   startWork();
 }
 
+// ---------- 語の位置で時刻を合わせる ----------
+// 合図音が録音に入っていないとき（提示より後に録音を始めたときなど）に使う。
+// 語を読むのは、その語を出してから次に進むまでの間なので、読んだ位置が1か所分かるごとに、
+// 記録の t=0 がとりうる範囲 lo〜hi が決まる。何か所か合わせると、重なりが狭まって正確になる。
+
+const anchorKey = () => `dialects-align:${state.log.started_at}:${state.file.name}:${state.file.size}`;
+
+function anchorRange(list) {
+  return { lo: Math.max(...list.map((x) => x.lo)), hi: Math.min(...list.map((x) => x.hi)) };
+}
+
+function saveAnchors() {
+  try {
+    if (state.anchors.length) localStorage.setItem(anchorKey(), JSON.stringify(state.anchors));
+    else localStorage.removeItem(anchorKey());
+  } catch {
+    // 残せなくても作業は続けられる。
+  }
+}
+
+function applyAnchors() {
+  const { lo, hi } = anchorRange(state.anchors);
+  // 語が出てから読み始めるまで、早くても1秒あまりかかるとみる。
+  state.beepTime = Math.max(Math.min(lo, hi), hi - 1.5);
+  const before = state.beepTime < 0 ? `録音は、提示の開始から約 ${fmtTime(-state.beepTime).replace(/\..*/, "")} 後に始まっています。` : "";
+  $("beep-info").textContent = `語の位置で合わせました（${state.anchors.length} か所）。${before}${state.anchors.length < 3 ? "ほかの語でも合わせると、より正確になります。" : ""}`;
+  $("align-reset").hidden = false;
+  $("beep-select").hidden = true;
+  drawOverview();
+  drawWave();
+}
+
+/** 選んだ範囲を、いま開いている語を読んだ所とみて手がかりに加える。quiet は登録のついでに加えるとき。 */
+function addAnchor(sel, quiet = false) {
+  const p = state.cards[state.cur]?.points[state.occIndex];
+  if (!p || !state.log) return false;
+  const isMark = p.kind === "mark";
+  const add = { key: `${p.kind}${p.t}`, hi: sel.a - p.t + (isMark ? 0.5 : 0), lo: sel.a - (isMark ? Math.min(p.t + 10, p.show.tEnd) : p.show.tEnd) };
+  // 登録のついでのときは、次の語に進んでからの言い直しかもしれないので、上限だけを使う。
+  if (quiet) add.lo = anchorRange(state.anchors).lo;
+  let list = [...state.anchors.filter((x) => x.key !== add.key), add];
+  const { lo, hi } = anchorRange(list);
+  if (lo > hi + 0.5) {
+    if (quiet) return false;
+    if (!confirm("この位置は、前に合わせた語と食い違います（順番や間隔が記録と合いません）。\n前に合わせた分を取り消して、この語だけで合わせ直しますか？")) return false;
+    list = [add];
+  }
+  state.anchors = list;
+  saveAnchors();
+  applyAnchors();
+  return true;
+}
+
+function clearAnchors() {
+  state.anchors = [];
+  saveAnchors();
+  $("align-reset").hidden = true;
+}
+
+function onAlign() {
+  if (!state.log) return showMsg("reg-msg", "先に、提示の記録を選んでください。", "error");
+  if (!state.sel) return showMsg("reg-msg", "先に、この語を読んでいる所を波形の上でドラッグして選んでください。", "error");
+  if (!addAnchor(state.sel)) return;
+  renderCards();
+  showMsg("reg-msg", "この語の位置に合わせました。左の一覧でほかの語を開くと、その近くが出ます。", "ok");
+}
+
+/** この語を出していた時間が、すべて録音の外なら true。 */
+function isOutside(card) {
+  if (state.beepTime == null || !state.info || !card.occ.length) return false;
+  return card.occ.every((o) => state.beepTime + o.tEnd < -2 || state.beepTime + o.t > state.info.duration + 2);
+}
+
 /** 合図音の候補から、記録に合うものを選ぶ。 */
 function chooseBeep() {
   const sel = $("beep-select");
@@ -301,6 +375,9 @@ function chooseBeep() {
   const usesBeep = state.log ? state.log.beep !== false : false;
   $("beep-here").textContent = state.log && !usesBeep ? "再生位置を［開始］の時刻にする" : "再生位置を合図音にする";
   $("beep-here").hidden = !state.log;
+  $("align").hidden = !state.log;
+  $("align-reset").hidden = true;
+  state.anchors = [];
   sel.hidden = true;
   if (!state.log) {
     state.beepTime = null;
@@ -320,11 +397,17 @@ function chooseBeep() {
     }
     return;
   }
+  try {
+    state.anchors = JSON.parse(localStorage.getItem(anchorKey()) || "[]");
+  } catch {
+    state.anchors = [];
+  }
+  if (state.anchors.length) return applyAnchors();
   if (!usesBeep || state.beeps.length === 0) {
     state.beepTime = null;
     $("beep-info").textContent = usesBeep
-      ? "合図音が見つかりませんでした。帯をクリックして合図音の「ピッ」を探し、その位置で下のボタンを押してください。"
-      : "この記録には合図音がありません。帯をクリックして［開始］を押した所を探し、その位置で下のボタンを押してください。";
+      ? "合図音が見つかりませんでした。提示より後に録音を始めたときは、左の一覧で語を選び、帯をクリックしてその語を読んでいる所を探し、波形で選んで「この語の位置で合わせる」を押してください。合図音の「ピッ」が聞こえるときは、その位置で右のボタンを押してください。"
+      : "この記録には合図音がありません。左の一覧で語を選び、帯をクリックしてその語を読んでいる所を探し、波形で選んで「この語の位置で合わせる」を押してください。";
     return;
   }
   // ファイルの更新時刻 ≒ 録音を止めた時刻から、合図音のおおよその位置を見積もる。
@@ -391,6 +474,7 @@ function renderCards() {
           { class: "cut-card-info" },
           `${targetLabel(e, c.target)}${c.occ.length > 1 ? `・${c.occ.length} 回表示` : ""}${markCount(c) ? `・目印 ${markCount(c)}` : ""}`,
           mine ? el("span", { class: "badge done" }, `この話者 登録済み${mine > 1 ? ` ${mine}` : ""}`) : null,
+          isOutside(c) ? el("span", { class: "badge" }, "録音の範囲外") : null,
           recs.length > mine ? el("span", { class: "badge" }, `ほかの話者 ${recs.length - mine}`) : null,
         ),
       );
@@ -419,7 +503,11 @@ async function selectCard(i, pointIndex = null) {
   renderRecs();
   showMsg("reg-msg", "");
   const p = c.points[occIndex];
-  if (p && state.beepTime != null) {
+  if (p && isOutside(c)) {
+    state.sel = null;
+    drawWave();
+    showMsg("reg-msg", "この語は、録音していない間に出していました。この録音には入っていないようです。");
+  } else if (p && state.beepTime != null) {
     const a = state.beepTime + p.t;
     const end = state.beepTime + p.show.tEnd + 1.5;
     if (p.kind === "mark") {
@@ -427,7 +515,9 @@ async function selectCard(i, pointIndex = null) {
       autoSelect(a, true);
     } else {
       // 長く話していたときは初めの 90 秒を開く。続きは「表示していた間」の帯から開ける。
-      await loadWindow(a - 0.5, Math.min(end, a + 90));
+      // 語の位置から合わせたときは、合わせ方の幅だけ前から開く。
+      const early = state.anchors.length ? Math.min(6, Math.max(0.5, state.beepTime - anchorRange(state.anchors).lo)) : 0.5;
+      await loadWindow(a - early, Math.min(end, a + 90));
       autoSelect(a, false);
     }
   } else if (!state.win) {
@@ -857,6 +947,7 @@ async function register() {
       }
     }
     uploaded = null;
+    if (state.anchors.length && card === state.cards[state.cur]) addAnchor(sel, true);
     showMsg("reg-msg", `登録しました（${speaker}・${len.toFixed(1)} 秒）。`, "ok");
     renderCards();
     renderRecs();
@@ -972,13 +1063,23 @@ function bindEvents() {
     if ($("set-select").value) openSetCards($("set-select").value);
   });
   $("beep-select").addEventListener("change", () => {
+    clearAnchors();
     setBeep(state.beeps[Number($("beep-select").value)].time, "自動で見つけた位置");
     selectCard(state.cur, state.occIndex);
   });
   $("beep-here").addEventListener("click", () => {
     if (state.playhead == null) return showMsg("reg-msg", "先に波形をクリックして、合図音の位置を再生してください。", "error");
+    clearAnchors();
     setBeep(state.playhead, "手動で合わせた位置");
     selectCard(state.cur, state.occIndex);
+  });
+  $("align").addEventListener("click", onAlign);
+  $("align-reset").addEventListener("click", () => {
+    clearAnchors();
+    chooseBeep();
+    renderCards();
+    drawOverview();
+    drawWave();
   });
   const wave = $("wave");
   wave.addEventListener("pointerdown", onWaveDown);
