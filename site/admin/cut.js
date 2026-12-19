@@ -238,13 +238,17 @@ function useLog(log) {
     const c = cards[e.index];
     if (!c) return;
     if (e.type === "show") {
-      // 次のスライドに移るか終わるまで。途中の目印では区切らない。
-      const next = ev.slice(i + 1).find((x) => x.type !== "mark");
+      // 次のスライドに移るか終わるまで。途中の目印・保留・警告では区切らない。
+      const next = ev.slice(i + 1).find((x) => x.type === "show" || x.type === "end");
       const show = { t: e.t, tEnd: next ? next.t : Math.max(e.t, ev.at(-1).t) + 30 };
       c.occ.push(show);
       c.points.push({ kind: "show", t: e.t, show });
     } else if (e.type === "mark" && c.occ.length) {
       c.points.push({ kind: "mark", t: e.t, show: c.occ.at(-1) });
+    } else if (e.type === "hold") {
+      // held：保留のまま終わった。heldOnce：保留にした後、もう一度見せた。
+      c.held = e.on;
+      c.heldOnce ||= e.on;
     }
   });
   state.cards = cards;
@@ -252,6 +256,40 @@ function useLog(log) {
   if (log.started_at) $("rec-date").value = localDate(new Date(log.started_at));
   chooseBeep();
   startWork();
+}
+
+const INFO_LABELS = { age_group: "年代", gender: "性別", birthplace: "生育地" };
+const INFO_STATES = { heard: "未入力", unknown: "わからない", declined: "答えない", known: "前に記録済み" };
+
+/** 調査中に伺った、話者の方のこと。押すと、伺ったあたりを開く。 */
+function renderInfo() {
+  const box = $("info-line");
+  const info = Object.entries(state.log?.info ?? {});
+  box.hidden = !info.length;
+  if (!info.length) return;
+  box.replaceChildren(
+    el("span", {}, "話者の情報："),
+    ...info.flatMap(([id, items]) =>
+      Object.entries(INFO_LABELS).map(([key, label]) => {
+        const v = items[key];
+        const text = `${info.length > 1 ? `${id} ` : ""}${label}：${v ? (v.state === "done" ? v.value : INFO_STATES[v.state]) : "伺っていない"}`;
+        const at = v?.t != null && state.beepTime != null ? state.beepTime + v.t : null;
+        if (at == null || !state.info || at < 0 || at > state.info.duration) return el("span", { class: "info-item" }, text);
+        // ［聞いた］を押すのは答えを聞いた後なので、少し前から開く。
+        const b = el("button", { type: "button", class: `secondary small${v.state === "heard" ? " on" : ""}`, title: "伺ったあたりを開く" }, `▶ ${text}`);
+        b.addEventListener("click", async () => {
+          stop();
+          state.sel = null;
+          await loadWindow(at - 20, at + 10);
+          drawOverview();
+          playRange(state.win.start, state.win.end);
+          showMsg("reg-msg", `${label}を伺ったあたりです。内容は「話者」の画面で入力してください。`);
+        });
+        return b;
+      }),
+    ),
+    el("span", { class: "hint-text" }, "（「話者」の画面の「記録から取り込む」でこの録音を選ぶと、入力欄に入ります）"),
+  );
 }
 
 /** 記録にある話者番号を入れる。複数いるときは空にして、押して選べるようにする。 */
@@ -458,6 +496,7 @@ function markCount(card) {
 
 function renderCards() {
   const speaker = $("speaker").value.trim().toUpperCase();
+  renderInfo();
   $("cards-count").textContent = state.cards.length ? `${state.cards.length} 件` : "";
   $("cards").replaceChildren(
     ...state.cards.map((c, i) => {
@@ -472,7 +511,8 @@ function renderCards() {
         el(
           "span",
           { class: "cut-card-info" },
-          `${targetLabel(e, c.target)}${c.occ.length > 1 ? `・${c.occ.length} 回表示` : ""}${markCount(c) ? `・目印 ${markCount(c)}` : ""}`,
+          `${targetLabel(e, c.target)}${c.occ.length > 1 ? `・${c.occ.length} 回表示` : ""}${markCount(c) ? `・目印 ${markCount(c)}` : ""}${c.occ.length ? `・表示 ${Math.round(c.occ.reduce((n, o) => n + o.tEnd - o.t, 0))} 秒` : ""}`,
+          c.held ? el("span", { class: "badge warn" }, "保留のまま") : c.heldOnce ? el("span", { class: "badge" }, "後でもう一度見せた") : null,
           mine ? el("span", { class: "badge done" }, `この話者 登録済み${mine > 1 ? ` ${mine}` : ""}`) : null,
           isOutside(c) ? el("span", { class: "badge" }, "録音の範囲外") : null,
           recs.length > mine ? el("span", { class: "badge" }, `ほかの話者 ${recs.length - mine}`) : null,

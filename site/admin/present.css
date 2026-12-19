@@ -43,11 +43,45 @@
 .pr-kept { margin-top: 0.4rem; font-size: 0.95rem; }
 .pr-kept ul { margin: 0.2rem 0 0; padding-left: 1.4rem; max-height: 9rem; overflow: auto; }
 .pr-rec { position: fixed; left: 50%; transform: translateX(-50%); bottom: 0.8rem; margin: 0; font-size: 1rem; color: #a89e92; font-variant-numeric: tabular-nums; }
-.pr-rec::before { content: ""; display: inline-block; width: 0.7em; height: 0.7em; margin-right: 0.4em; border-radius: 50%; background: #c62828; }
+.pr-rec { display: flex; align-items: center; gap: 0.6em; white-space: nowrap; padding: 0.1rem 0.8rem; border-radius: 1rem; background: #fffdf8; }
+.pr-rec.soft { color: #9a5b00; font-weight: bold; }
+.pr-mini { width: 4em; height: 0.5em; border-radius: 0.25em; background: #e9e3d8; overflow: hidden; }
+.pr-mini > span { display: block; height: 100%; width: 0; background: #7fa982; }
+.pr-rec::before { content: ""; display: inline-block; width: 0.7em; height: 0.7em; border-radius: 50%; background: #c62828; }
 .pr-alert {
   position: fixed; left: 0; right: 0; top: 0; z-index: 1; display: flex; gap: 1.5rem; align-items: center; justify-content: center;
   padding: 0.7rem 1rem; background: #b3261e; color: #fff; font-size: 1.3rem; font-weight: bold;
 }
+
+.pr-alert.quiet { background: #ffe1a3; color: #4a2f00; font-size: 1.1rem; }
+.pr-small { font-size: 1rem; padding: 0.35rem 1rem; }
+.pr-link.pr-small { padding: 0; }
+.pr-test { margin-top: 0.5rem; padding-top: 0.5rem; border-top: 1px solid #e9e3d8; }
+.pr-test p { margin: 0 0 0.3rem; }
+.pr-test-now { font-size: 1.3rem; font-weight: bold; color: #b3261e; }
+.pr-test-btns { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
+
+/* 話者の情報。話者の方も一緒に見るので、質問は大きめに。 */
+.pr-first { width: min(62rem, 94vw); box-sizing: border-box; padding-bottom: 3rem; }
+.pr-info h2 { margin: 0.6rem 0 0; font-size: 1.2rem; }
+.pr-info-row { padding: 0.6rem 0.8rem; margin: 0.5rem 0; background: #fff; border: 1px solid #cfc6b8; border-left: 0.4rem solid #d08a5b; border-radius: 0.4rem; }
+.pr-info-row.done, .pr-info-row.unknown, .pr-info-row.declined, .pr-info-row.known { border-left-color: #2e7d32; }
+.pr-info-row.heard { border-left-color: #e0b000; }
+.pr-info-ask { margin: 0 0 0.4rem; font-size: 1.4rem; font-weight: bold; }
+.pr-info-set { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.pr-info-set select, .pr-info-set input { font: inherit; padding: 0.3rem 0.5rem; width: 13rem; box-sizing: border-box; border: 1px solid #8a7f72; border-radius: 0.4rem; background: #fff; color: inherit; }
+.pr-chip { font: inherit; font-size: 0.95rem; padding: 0.3rem 0.8rem; border: 1px solid #cfc6b8; border-radius: 1rem; background: #fff; color: #4a413a; cursor: pointer; }
+.pr-chip.on { background: #f3e2d3; border-color: #8a3a12; color: #6b2c0c; font-weight: bold; }
+.pr-info-state { color: #1b5e20; font-weight: bold; }
+.pr-over { position: fixed; inset: 0; z-index: 2; background: rgba(31, 26, 22, 0.35); display: flex; align-items: safe center; justify-content: center; overflow: auto; }
+.pr-over .pr-panel { width: min(58rem, 92vw); box-sizing: border-box; background: #fffdf8; border-radius: 0.6rem; }
+.pr-over h2 { margin: 0; }
+
+/* 終わる前の確認 */
+.pr-check-item { margin: 0.6rem 0; padding: 0.6rem 0.9rem; border: 1px solid #cfc6b8; border-left: 0.4rem solid #cfc6b8; border-radius: 0.4rem; background: #fff; }
+.pr-check-item.ask { border-left-color: #c4622d; }
+.pr-check-item h2 { margin: 0 0 0.4rem; font-size: 1.15rem; }
+.pr-check-item p { margin: 0; }
 
 /* 1枚ずつの表示。年配の方が離れた所から読めるよう、できるだけ大きくする。 */
 .pr-card {
@@ -74,8 +108,9 @@
 .pr-gloss { margin: 4vh 0 0; font-size: calc(min(5vw, 8vh) * var(--fit, 1)); line-height: 1.4; color: #4a413a; max-width: 92vw; white-space: pre-line; }
 .pr-head .pr-gloss { margin-top: 2vh; }
 .pr-count { position: fixed; right: 1.2rem; bottom: 0.8rem; margin: 0; font-size: 1rem; color: #a89e92; }
-.pr-mark { position: fixed; left: 1.2rem; bottom: 0.8rem; margin: 0; font-size: 1rem; color: #a89e92; }
-.pr-mark[hidden] { display: none; }
+.pr-tools { position: fixed; left: 0.8rem; bottom: 0.5rem; display: flex; gap: 0.3rem; }
+.pr-tool { font: inherit; font-size: 0.9rem; padding: 0.25rem 0.6rem; border: 1px solid #e9e3d8; border-radius: 0.4rem; background: none; color: #8a7f72; cursor: pointer; }
+.pr-tool.on { color: #6b2c0c; border-color: #8a3a12; background: #f3e2d3; }
 .pr-bar {
   position: fixed; left: 0; right: 0; top: 0; display: flex; gap: 1.5rem; justify-content: center;
   padding: 0.5rem; background: #fff4d6; border-bottom: 1px solid #e8c766; font-size: 1rem;

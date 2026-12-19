@@ -83,10 +83,18 @@
   let saved = true;
   let saving = false;
   let timer = null;
+  // マイクのテスト：idle / running / done / passed
+  let mic = { step: "idle" };
+  let stage = ""; // index が -1 の間の画面：""（「はじめます」）／"info"（話者の方のこと）
+  let infoOpen = false; // 話者の情報の欄を、カードの上に開いているか
+  let held = new Set(); // 「後でもう一度」にした1枚の番号
+  let seen = new Set(); // 見せた1枚の番号
+  let single = false; // 確認の画面から、1枚だけ見せに戻っているか
+  let lastAlert = "";
 
   function persist() {
     if (log.recording && Rec.recording()) {
-      log.recording.t0_at = Rec.position(t0);
+      log.recording.t0_at = Rec.position(t0) ?? log.recording.t0_at;
       Rec.setLog(log.recording.id, log);
     }
     try {
@@ -146,11 +154,86 @@
 
   // ---------- 録音 ----------
 
+  const TEST_SEC = 8;
+
+  function stopPlayback() {
+    mic.audio?.pause();
+    if (mic.url) URL.revokeObjectURL(mic.url);
+  }
+
+  function resetTest() {
+    stopPlayback();
+    mic = { step: "idle" };
+  }
+
+  function playTest() {
+    mic.audio.currentTime = 0;
+    mic.audio.play().catch(() => {});
+  }
+
+  async function runTest() {
+    if (!Rec.live()) return;
+    stopPlayback();
+    const me = (mic = { step: "running", device: Rec.state.device, left: TEST_SEC });
+    renderTest();
+    let result = null, error = "";
+    try {
+      result = await Rec.test(TEST_SEC, (sec) => {
+        const left = Math.ceil(TEST_SEC - sec);
+        if (left === me.left) return;
+        me.left = left;
+        if (mic === me) renderTest();
+      });
+    } catch (e) {
+      error = `テスト録音を保存できませんでした（${e?.message || e}）。パソコンの空き容量を確かめてください。`;
+    }
+    if (mic !== me) return;
+    if (!result) mic = { step: "idle", error: error || "テスト録音が途中で止まりました。マイクを確かめて、もう一度押してください。" };
+    else {
+      const url = URL.createObjectURL(result.wav);
+      mic = { step: "done", device: me.device, result, url, audio: new Audio(url) };
+      if (result.ok) playTest();
+    }
+    renderTest();
+  }
+
+  /** マイクのテストの欄。ここを終えないと始められない。 */
+  function renderTest() {
+    const box = root?.querySelector("#pr-test");
+    if (!box) return;
+    const btn = (text, onclick, cls = "pr-secondary") => el("button", { type: "button", class: `${cls} pr-small`, onclick }, text);
+    let body;
+    if (mic.step === "running") {
+      body = [el("p", { class: "pr-test-now" }, `録音中…… あと ${mic.left} 秒`), el("p", {}, "話者の方が座る位置から、ふつうの声で話してください。例：「今日は方言の調査をします。よろしくお願いします。」")];
+    } else if (mic.step === "done" && !mic.result.ok) {
+      body = [el("p", { class: "pr-mic-msg warn" }, mic.result.voice <= -50 ? "声がほとんど入っていません。マイクの電源・充電・選んだマイクを確かめて、もう一度テストしてください。" : "声と周りの雑音の区別がつきません。マイクを近づけるか、静かな所で、もう一度テストしてください。"),
+        el("div", { class: "pr-test-btns" }, btn("もう一度テスト", runTest, "pr-primary"), btn("録った音を聞く", playTest))];
+    } else if (mic.step === "done") {
+      body = [el("p", {}, el("b", {}, "録った音を再生しています。"), "話した声がはっきり聞こえましたか？"),
+        el("div", { class: "pr-test-btns" },
+          btn("はっきり聞こえた", () => {
+            mic.audio.pause();
+            mic.step = "passed";
+            mic.at = new Date().toISOString();
+            renderTest();
+            root.querySelector("#pr-speaker-msg")?.replaceChildren();
+          }, "pr-primary"),
+          btn("もう一度聞く", playTest), btn("聞こえない・おかしい（録り直す）", runTest))];
+    } else if (mic.step === "passed") {
+      body = [el("p", { class: "pr-mic-msg ok" }, "✓ テスト済み。声が録れることを確かめました。　", btn("もう一度テスト", runTest, "pr-link"))];
+    } else {
+      body = [mic.error ? el("p", { class: "pr-mic-msg warn" }, mic.error) : null,
+        el("div", { class: "pr-test-btns" }, btn(`マイクをテストする（${TEST_SEC} 秒）`, runTest, "pr-primary"), el("span", {}, "短く録音して、その場で聞き返します。"))];
+    }
+    box.replaceChildren(...body.filter(Boolean));
+  }
+
   /** 開始画面の「録音」の欄。音量計と状態は tick() が書きかえる。 */
   function recordField() {
     const box = el("input", { type: "checkbox", checked: data.options.record, id: "pr-record" });
     box.addEventListener("change", () => {
       data.options.record = box.checked;
+      resetTest();
       if (box.checked) Rec.open();
       else Rec.close();
       render();
@@ -161,9 +244,10 @@
       data.options.record
         ? el("div", { class: "pr-mic" },
             el("div", { class: "pr-meter", "aria-hidden": "true" }, el("div", {})),
-            el("select", { id: "pr-mic", "aria-label": "マイク", hidden: true, onchange: (ev) => Rec.choose(ev.target.value) }))
+            el("select", { id: "pr-mic", "aria-label": "マイク", hidden: true, onchange: (ev) => (resetTest(), renderTest(), Rec.choose(ev.target.value)) }))
         : null,
       el("p", { id: "pr-mic-msg", class: "pr-mic-msg" }), retry,
+      data.options.record ? el("div", { id: "pr-test", class: "pr-test" }) : null,
       el("details", { id: "pr-kept", class: "pr-kept", hidden: true }));
     showKept(field.querySelector("#pr-kept"));
     return field;
@@ -213,8 +297,11 @@
     if (r.status === "error") return [r.error, "warn"];
     if (!Rec.live()) return ["画面のどこかをクリックすると、マイクの確認が始まります。", "warn"];
     if (r.clipped) return ["音が大きすぎて割れています。マイクから少し離すか、Windows のマイクの音量を下げてください。", "warn"];
-    return r.heard ? ["声が入っています。［開始］を押すと録音が始まります。", "ok"] : ["何か話して、緑の棒が動くのを確かめてください。", ""];
+    if (r.settings?.autoGainControl || r.settings?.noiseSuppression || r.settings?.echoCancellation) return ["このマイクでは、声を自動で加工する機能が切れません。録音はできますが、できれば別のマイクを使ってください。", "warn"];
+    return r.heard ? ["マイクに音が入っています。", "ok"] : ["何か話して、緑の棒が動くのを確かめてください。", ""];
   }
+
+  const meterWidth = () => `${Rec.live() ? Math.max(0, Math.min(100, (20 * Math.log10(Rec.state.level + 1e-6) + 60) / 0.6)) : 0}%`;
 
   /** 音量計・録音時間・警告を書きかえる。 */
   function tick() {
@@ -227,7 +314,12 @@
       msg.className = `pr-mic-msg ${kind}`;
       root.querySelector("#pr-mic-retry").hidden = !(data.options.record && Rec.state.status === "error");
       const bar = root.querySelector(".pr-meter > div");
-      if (bar) bar.style.width = `${Rec.live() ? Math.max(0, Math.min(100, (20 * Math.log10(Rec.state.level + 1e-6) + 60) / 0.6)) : 0}%`;
+      if (bar) bar.style.width = meterWidth();
+      // テストの後で別のマイクに替わっていたら、やり直してもらう。
+      if (["done", "passed"].includes(mic.step) && Rec.live() && Rec.state.device !== mic.device) {
+        resetTest();
+        renderTest();
+      }
       const sel = root.querySelector("#pr-mic");
       if (sel && Rec.state.status === "ready" && sel.dataset.now !== Rec.state.device) {
         sel.replaceChildren(...Rec.state.devices.map((d) => el("option", { value: d }, d)));
@@ -238,19 +330,42 @@
     }
     const on = Rec.recording();
     let box = root.querySelector(".pr-rec");
-    if (!on) return box?.remove();
-    if (!box) root.append((box = el("p", { class: "pr-rec" })));
-    const label = `録音中 ${clock(Rec.seconds())}`;
-    if (box.textContent !== label) box.textContent = label;
-    const problem = Rec.problem();
     let alertBox = root.querySelector(".pr-alert");
-    if (!problem) return alertBox?.remove();
+    if (!on) {
+      box?.remove();
+      alertBox?.remove();
+      return;
+    }
+    if (!box) root.append((box = el("p", { class: "pr-rec" }, el("span", {}), el("span", { class: "pr-mini", "aria-hidden": "true" }, el("span", {})), el("span", {}))));
+    const quiet = Rec.silence();
+    const clips = Rec.state.clips.filter((t) => performance.now() - t < 30000).length;
+    const put = (node, text) => node.textContent !== text && (node.textContent = text);
+    put(box.children[0], `録音中 ${clock(Rec.seconds())}`);
+    box.children[1].firstChild.style.width = meterWidth();
+    // 小さく知らせるだけのもの（話者の方の気を散らさないように）。
+    const soft = quiet > 20 ? `声が入っていません（${Math.floor(quiet)} 秒）` : clips >= 5 ? "音が大きすぎます。マイクを少し離してください" : "";
+    put(box.children[2], soft || `保存済み ${clock(Rec.savedSeconds())}`);
+    box.classList.toggle("soft", Boolean(soft));
+
+    const problem = Rec.problem();
+    const kind = problem ? "mic" : quiet > 40 ? "quiet" : "";
+    if (kind !== lastAlert) {
+      lastAlert = kind;
+      // 何が起きていたかを、後から確かめられるように残す。
+      record(kind ? { type: "alert", kind, text: problem || "声が入っていない" } : { type: "alert_end" });
+    }
+    if (alertBox && alertBox.dataset.kind !== kind) {
+      alertBox.remove();
+      alertBox = null;
+    }
+    if (!kind) return;
     if (!alertBox) {
-      alertBox = el("div", { class: "pr-alert", role: "alert" }, el("span", {}),
-        el("button", { type: "button", class: "pr-secondary", onclick: () => Rec.open() }, "マイクをつなぎ直す"));
+      const reopen = el("button", { type: "button", class: "pr-secondary", onclick: () => Rec.open() }, "マイクをつなぎ直す");
+      const allow = kind === "quiet" ? el("button", { type: "button", class: "pr-secondary", onclick: () => Rec.allowSilence() }, "沈黙しているだけ") : null;
+      alertBox = el("div", { class: `pr-alert ${kind}`, role: "alert", "data-kind": kind }, el("span", {}), reopen, allow);
       root.append(alertBox);
     }
-    if (alertBox.firstChild.textContent !== problem) alertBox.firstChild.textContent = problem;
+    put(alertBox.firstChild, problem || "しばらく声が入っていません。マイクの電源・充電を確かめてください。");
   }
 
   /** 始める前の確認。録音できないときは先へ進まない。 */
@@ -261,7 +376,18 @@
       root?.querySelector("#pr-speaker-msg")?.replaceChildren("録音の準備ができていないので、まだ始められません。上の「この画面で録音する」の所の表示を確かめてください。");
       return false;
     }
-    if (!Rec.state.heard && !confirm("マイクにまだ声が入っていません。録音できていないおそれがあります。このまま始めますか？")) return false;
+    if (mic.step !== "passed") {
+      const skip = el("button", { type: "button", class: "pr-link" }, "テストをせずに始める");
+      skip.addEventListener("click", () => {
+        if (!confirm("録音できていないおそれがあります。予備の録音が動いていることを確かめましたか？\nテストをしなかったことは、記録に残ります。")) return;
+        mic.skip = true;
+        begin();
+      });
+      if (!mic.skip) {
+        root?.querySelector("#pr-speaker-msg")?.replaceChildren(mic.step === "done" && mic.result.ok ? "テスト録音を聞いて、［はっきり聞こえた］を押してください。　" : "先に［マイクをテストする］を押して、声が録れることを確かめてください。　", skip);
+        return false;
+      }
+    }
     const free = Rec.state.free;
     return !(free != null && free < 1e9 && !confirm(`パソコンの空きが少なく、録音が途中で止まるおそれがあります（録音できるのは約 ${Math.floor(free / 5.76e6)} 分）。このまま始めますか？`));
   }
@@ -302,16 +428,141 @@
         "ol",
         { class: "pr-steps" },
         el("li", {}, data.options.record ? "スマートフォンで、予備の録音を始めてください。" : "録音を始めてください（パソコンとスマートフォンの両方）。"),
-        el("li", {}, `［開始］を押すと、${data.options.record ? "パソコンの録音が自動で始まり、" : ""}画面がいっぱいに広がって、合図の音が鳴ってから1枚目が出ます。`),
+        el("li", {}, `［開始］を押すと、${data.options.record ? "パソコンの録音が自動で始まり、" : ""}合図の音が鳴って、話者の方のこと（年代など）を伺う画面が出ます。そのあと1枚目に進みます。`),
         el("li", {}, "次へ：→ キー・スペース・画面の右半分をクリック。戻る：← キー・画面の左半分をクリック。"),
-        el("li", {}, "語や例文を発音してもらう直前に M キーを押すと、目印が付きます（画面の左下に小さく出ます）。言い直しのたびに押せます。あとで音声を切り出すとき、その位置をすぐに開けます。"),
-        el("li", {}, data.options.record ? "終わったら［録音を止めて保存］を押してください。録音が止まり、録音（WAV）と、どの語を何秒に見せたかの記録が保存されます。「複数のファイルのダウンロード」を求める表示が出たら［許可］を押してください。" : "終わったら［記録を保存］を押してください。どの語を何秒に見せたかのファイルが保存されます。"),
+        el("li", {}, el("b", {}, "M"), " キー＝発音してもらう直前に押す目印。", el("b", {}, "H"), " キー＝「後でもう一度」。", el("b", {}, "I"), " キー＝話者の情報の欄を開く・閉じる。画面の左下のボタンでもできます。"),
+        el("li", {}, data.options.record ? "最後に、伺い忘れや「後でもう一度」にした語が出ます。確かめてから［録音を止めて保存］を押してください。「複数のファイルのダウンロード」を求める表示が出たら［許可］を押してください。" : "最後に、伺い忘れや「後でもう一度」にした語が出ます。確かめてから［記録を保存］を押してください。"),
       ),
       el("label", { class: "pr-check" }, beepBox, " 合図の音を鳴らす（録音と記録の時刻を合わせるため。ふつうは入れたまま）"),
       el("label", { class: "pr-check" }, glossBox, " 共通語の意味・訳も小さく表示する"),
       el("div", { class: "pr-actions pr-start" }, start, close),
     );
   }
+
+  // ---------- 話者の情報 ----------
+  // 聞くことと入力することを分ける。話が続いているときは［聞いた］だけを押しておけば、時刻が残り、
+  // 後で録音のその辺りを聞いて入力できる。
+
+  const INFO = [
+    { key: "age_group", label: "年代", ask: "お年はおいくつぐらいですか（年代でかまいません）", options: ["10代", "20代", "30代", "40代", "50代", "60代", "70代", "80代", "90代", "100歳以上"] },
+    { key: "gender", label: "性別", ask: "性別（差し支えなければ）", options: ["女性", "男性", "その他"] },
+    { key: "birthplace", label: "生育地", ask: "お育ちになったのは、どちらですか" },
+  ];
+  const INFO_STATES = { heard: "聞いた（入力は後で）", unknown: "わからない", declined: "答えない", known: "前に記録済み" };
+
+  const speakers = () => Object.keys(log?.info ?? {});
+  const infoList = (test) => speakers().flatMap((id) => INFO.filter((f) => test(log.info[id][f.key])).map((f) => ({ id, ...f, ...log.info[id][f.key] })));
+  const toAsk = () => infoList((v) => !v);
+  const toType = () => infoList((v) => v?.state === "heard");
+  const infoName = (x) => (speakers().length > 1 ? `${x.id} の${x.label}` : x.label);
+
+  function setInfo(id, key, state, value = "") {
+    const old = log.info[id][key];
+    const now = Number(((performance.now() - t0) / 1000).toFixed(3));
+    if (!state) delete log.info[id][key];
+    // 時刻は、初めに聞いたときのものを残す。録音を止めた後に入れたものには付けない。
+    else log.info[id][key] = { state, value, t: old?.t ?? (log.recording && !Rec.recording() ? null : now) };
+    saved = false;
+    persist();
+    updateTools();
+  }
+
+  function infoFields() {
+    return el("div", { class: "pr-info" }, ...speakers().map((id) => el("section", {},
+      speakers().length > 1 ? el("h2", {}, id) : null,
+      ...INFO.map((f) => {
+        const row = el("div", { class: "pr-info-row" });
+        const draw = () => {
+          const now = log.info[id][f.key];
+          const set = (state, value) => {
+            setInfo(id, f.key, state, value);
+            draw();
+          };
+          const input = f.options
+            ? el("select", { "aria-label": f.label }, el("option", { value: "" }, "（選ぶ）"), ...f.options.map((o) => el("option", {}, o)))
+            : el("input", { "aria-label": f.label, placeholder: "例：名古屋市中区", autocomplete: "off" });
+          input.value = now?.value ?? "";
+          input.addEventListener("change", () => {
+            const v = input.value.trim();
+            set(v ? "done" : "", v);
+          });
+          row.className = `pr-info-row ${now?.state ?? "none"}`;
+          row.replaceChildren(
+            el("p", { class: "pr-info-ask" }, f.ask),
+            el("div", { class: "pr-info-set" }, input,
+              ...Object.entries(INFO_STATES).map(([k, text]) => el("button", { type: "button", class: `pr-chip${now?.state === k ? " on" : ""}`, "aria-pressed": String(now?.state === k), onclick: () => set(now?.state === k ? "" : k) }, text)),
+              el("span", { class: "pr-info-state" }, now?.state === "done" ? "✓ 入力済み" : "")),
+          );
+        };
+        draw();
+        return row;
+      }),
+    )));
+  }
+
+  /** 1枚目の前に出す画面。話者の方と一緒に見ながら伺う。 */
+  function infoScreen() {
+    return el("div", { class: "pr-panel pr-first" },
+      el("h1", {}, "はじめに、少しお聞かせください"),
+      el("p", { class: "pr-meta" }, "差し支えない範囲でかまいません。"),
+      infoFields(),
+      el("div", { class: "pr-actions" }, el("button", { type: "button", class: "pr-primary", onclick: () => go(0) }, "1枚目へ進む"),
+        el("span", { class: "pr-hint" }, "空いたままでも進めます。最後にもう一度出ます。お名前は入れないでください。")));
+  }
+
+  function toggleInfo() {
+    if (!log) return;
+    document.activeElement?.blur(); // 入力中の文字を確定させる
+    infoOpen = !infoOpen;
+    render();
+  }
+
+  function infoOverlay() {
+    return el("div", { class: "pr-over" }, el("div", { class: "pr-panel" },
+      el("h2", {}, "話者の方のこと"), infoFields(),
+      el("div", { class: "pr-actions" }, el("button", { type: "button", class: "pr-primary", onclick: toggleInfo }, "閉じる"))));
+  }
+
+  // ---------- 1枚ごとの操作 ----------
+
+  /** 画面の左下の小さなボタン。キーを忘れても使えるように。 */
+  function toolBar() {
+    const btn = (id, onclick) => el("button", { type: "button", id, class: "pr-tool", onclick, onmousedown: (ev) => ev.preventDefault() });
+    return el("div", { class: "pr-tools" }, btn("pr-t-mark", mark), btn("pr-t-hold", hold), btn("pr-t-info", toggleInfo));
+  }
+
+  function updateTools() {
+    const put = (id, text, on) => {
+      const b = root?.querySelector(id);
+      if (!b) return;
+      b.textContent = text;
+      b.classList.toggle("on", on);
+    };
+    put("#pr-t-mark", marks ? `目印 ${marks}` : "目印 [M]", marks > 0);
+    put("#pr-t-hold", held.has(index) ? "✓ 後でもう一度" : "後でもう一度 [H]", held.has(index));
+    const left = toAsk().length, all = speakers().length * INFO.length;
+    put("#pr-t-info", `話者の情報 ${all - left}/${all} [I]`, false);
+  }
+
+  function hold() {
+    if (!running || index < 0 || index >= data.cards.length) return;
+    const on = !held.has(index);
+    if (on) held.add(index);
+    else held.delete(index);
+    const c = data.cards[index];
+    record({ type: "hold", index, entry: c.entry, target: c.target, on });
+    updateTools();
+  }
+
+  /** 確認の画面から、保留にした1枚をもう一度見せる。次へ進むと確認の画面に戻る。 */
+  function showAgain(i) {
+    held.delete(i);
+    record({ type: "hold", index: i, entry: data.cards[i].entry, target: data.cards[i].target, on: false });
+    go(i);
+    single = true;
+  }
+
+  const next = () => go(single ? data.cards.length : index + 1);
 
   /** 例文は読み仮名を振り、語の途中で改行しないようにする。語を単独で示すときはそのまま。 */
   function mainNodes(card) {
@@ -361,9 +612,24 @@
       el("p", { class: "pr-main", lang: "ja" }, ...mainNodes(card)),
       card.sub ? el("p", { class: "pr-alt", lang: "ja" }, `（${card.sub}）`) : null,
       data.options.gloss && card.gloss ? el("p", { class: "pr-gloss" }, card.gloss) : null,
-      el("p", { class: "pr-mark", hidden: marks === 0 }, `目印 ${marks}`),
+      toolBar(),
       el("p", { class: "pr-count" }, `${index + 1} / ${data.cards.length}`),
     );
+  }
+
+  /** 終わる前に確かめること。話者の方がいるうちに伺うものと、後でできるものを分ける。 */
+  function checkList() {
+    const ask = toAsk(), type = toType();
+    const unseen = data.cards.map((_, i) => i).filter((i) => !seen.has(i));
+    const name = (i) => DialectText.flat(data.cards[i].main);
+    const live = !log.recording || Rec.recording();
+    const item = (cls, title, ...body) => el("section", { class: `pr-check-item ${cls}` }, el("h2", {}, title), ...body);
+    const list = [];
+    if (live && unseen.length) list.push(item("ask", `まだ見せていない語・例文が ${unseen.length} 枚あります`, el("button", { type: "button", class: "pr-secondary pr-small", onclick: () => go(unseen[0]) }, "続きから見せる")));
+    if (live && held.size) list.push(item("ask", "「後でもう一度」にした語・例文", el("div", { class: "pr-test-btns" }, ...[...held].sort((a, b) => a - b).map((i) => el("button", { type: "button", class: "pr-secondary pr-small", onclick: () => showAgain(i) }, name(i))))));
+    if (ask.length) list.push(item("ask", "まだ伺っていないこと", el("p", {}, `${ask.map(infoName).join("、")}　`, el("button", { type: "button", class: "pr-secondary pr-small", onclick: toggleInfo }, "伺って入力する"))));
+    if (type.length) list.push(item("", "伺ったが、まだ入力していないこと（後で録音を聞いて入力できます）", el("p", {}, `${type.map(infoName).join("、")}　`, el("button", { type: "button", class: "pr-link", onclick: toggleInfo }, "今入力する"))));
+    return { list, open: list.some((x) => x.classList.contains("ask")) };
   }
 
   function readyScreen() {
@@ -372,8 +638,13 @@
 
   function endScreen() {
     const withRec = Boolean(log?.recording);
-    const saveBtn = el("button", { type: "button", class: "pr-primary" }, withRec ? (saved ? "もう一度保存" : "録音を止めて保存") : saved ? "記録を保存しました（もう一度保存）" : "記録を保存");
-    saveBtn.addEventListener("click", saveLog);
+    const saveBtn = el("button", { type: "button", class: "pr-primary" }, withRec ? (Rec.recording() ? "録音を止めて保存" : saved ? "もう一度保存" : "保存し直す") : saved ? "記録を保存しました（もう一度保存）" : "記録を保存");
+    const { list, open: left } = checkList();
+    const live = !withRec || Rec.recording();
+    saveBtn.addEventListener("click", () => {
+      if (live && left && !saved && !confirm(`まだ確かめていないことが残っています。${withRec ? "録音を止めて" : ""}終わりにしますか？`)) return;
+      saveLog();
+    });
     // 録音を止めた後は、戻っても録音されないので出さない。
     const back = withRec && !Rec.recording() ? null : el("button", { type: "button", class: "pr-secondary" }, "最後の1枚に戻る");
     back?.addEventListener("click", () => go(data.cards.length - 1));
@@ -382,12 +653,15 @@
     return el(
       "div",
       { class: "pr-panel" },
-      el("h1", {}, "おわりです"),
-      el("p", {}, "ご協力ありがとうございました。"),
+      el("h1", {}, live && left ? "あと少しだけ、お願いします" : "おわりです"),
+      live && left ? null : el("p", {}, "ご協力ありがとうございました。"),
+      ...list,
       withRec
         ? el("p", { class: "pr-meta" }, ...(saved
             ? [`録音「${log.recording.file}」と提示の記録を保存しました。「ダウンロード」フォルダーにあるか確かめてください。`]
-            : ["まだ録音中です。お話が終わったら［録音を止めて保存］を押してください。"]))
+            : Rec.recording()
+              ? ["まだ録音中です。お話が終わったら［録音を止めて保存］を押してください。"]
+              : ["保存した後に変えたことがあります。［保存し直す］を押してください。"]))
         : el("p", { class: "pr-meta" }, saved ? "記録は保存済みです。録音を止めてかまいません。" : "［記録を保存］を押してから、録音を止めてください。"),
       el("div", { class: "pr-actions" }, saveBtn, back, close),
     );
@@ -396,7 +670,7 @@
   function render() {
     if (!root) return;
     let body;
-    if (index < 0 && running) body = readyScreen();
+    if (index < 0 && running) body = stage === "info" ? infoScreen() : readyScreen();
     else if (index < 0) body = startScreen();
     else if (index >= data.cards.length) body = endScreen();
     else body = cardScreen(data.cards[index]);
@@ -405,7 +679,10 @@
           el("button", { type: "button", class: "pr-link", onclick: () => root.requestFullscreen?.().catch(() => {}) }, "全画面に戻す"),
           el("button", { type: "button", class: "pr-link", onclick: finish }, "終了する"))
       : null;
-    root.replaceChildren(...[body, bar].filter(Boolean));
+    root.replaceChildren(...[body, bar, infoOpen ? infoOverlay() : null].filter(Boolean));
+    root.scrollTop = 0;
+    renderTest();
+    updateTools();
     fit();
     tick();
   }
@@ -414,7 +691,10 @@
     if (!running) return;
     index = Math.max(0, Math.min(i, data.cards.length));
     marks = 0;
+    single = false;
+    infoOpen = false;
     if (index < data.cards.length) {
+      seen.add(index);
       const c = data.cards[index];
       record({ type: "show", index, entry: c.entry, target: c.target, text: c.text ?? c.main });
     } else {
@@ -429,10 +709,7 @@
     const c = data.cards[index];
     record({ type: "mark", index, entry: c.entry, target: c.target });
     marks++;
-    const m = root.querySelector(".pr-mark");
-    if (!m) return;
-    m.textContent = `目印 ${marks}`;
-    m.hidden = false;
+    updateTools();
   }
 
   let starting = false;
@@ -467,15 +744,21 @@
       beep: data.options.beep,
       beep_note: data.options.beep ? "t=0 は合図音の鳴り始め（1000 Hz、0.3 秒）" : "合図音なし。t=0 は［開始］を押した時刻",
       cards: data.cards.map(({ entry, target, main, text }) => ({ entry, target, text: text ?? main })),
+      info: Object.fromEntries(ids.map((id) => [id, {}])),
       events: [],
     };
+    held = new Set();
+    seen = new Set();
+    single = infoOpen = false;
+    stage = lastAlert = "";
     if (data.options.record) {
       const id = `${started.getTime()}-${Math.random().toString(36).slice(2, 6)}`;
       const day = `${pad(started.getMonth() + 1)}${pad(started.getDate())}`;
       const file = `${day}_${ids.join("+")}_PC_${pad(started.getHours())}${pad(started.getMinutes())}.wav`;
       // t0_at：記録の t=0 が録音の何秒目か（合図音が聞こえなくても合わせられるように）
-      log.recording = { id, file, device: Rec.state.device, t0_at: null };
+      log.recording = { id, file, device: Rec.state.device, t0_at: null, settings: Rec.state.settings, test: mic.step === "passed" ? { at: mic.at, voice_db: mic.result.voice, noise_db: mic.result.noise } : null };
       Rec.start({ id, file, title: log.title, started_at: log.started_at });
+      resetTest(); // 次の方のときは、もう一度テストする
     }
     // t=0 は合図音の鳴り始め。音を準備してから時刻を取る（準備に時間がかかることがあるため）。
     const delay = data.options.beep ? beep() : null;
@@ -483,10 +766,15 @@
     running = true;
     if (data.setId) usedSets.add(data.setId);
     record({ type: "start" }, 0);
-    // 合図音が鳴り終わってから1枚目を出す。
+    // 合図音が鳴り終わってから、話者の方のことを伺う画面を出す。
     index = -1;
     render();
-    setTimeout(() => go(0), data.options.beep ? 800 : 300);
+    setTimeout(() => {
+      if (!running || index >= 0) return;
+      stage = "info";
+      record({ type: "info" });
+      render();
+    }, data.options.beep ? 800 : 300);
   }
 
   function finish() {
@@ -494,19 +782,34 @@
   }
 
   function onKey(ev) {
-    if (!root || index < 0 || !running) return;
+    if (!root || !running || (index < 0 && stage !== "info")) return;
     if (ev.target instanceof HTMLButtonElement && (ev.key === " " || ev.key === "Enter")) return;
+    if (ev.target.closest?.("input, select, textarea")) return;
+    if (index < 0) {
+      if (["ArrowRight", "PageDown"].includes(ev.key)) go(0);
+      return;
+    }
+    const plain = !ev.ctrlKey && !ev.altKey && !ev.metaKey;
+    if (plain && !ev.repeat && (ev.code === "KeyI" || ev.key === "i" || ev.key === "I")) {
+      ev.preventDefault();
+      return toggleInfo();
+    }
+    if (infoOpen) return;
+    if (plain && !ev.repeat && (ev.code === "KeyH" || ev.key === "h" || ev.key === "H")) {
+      ev.preventDefault();
+      return hold();
+    }
     // 日本語入力がオンだと key が "Process" になるので、キーの位置（code）でも見る。
     if ((ev.code === "KeyM" || ev.key === "m" || ev.key === "M") && !ev.ctrlKey && !ev.altKey && !ev.metaKey) {
       ev.preventDefault();
       if (!ev.repeat) mark();
       return;
     }
-    const next = ["ArrowRight", "ArrowDown", "PageDown", " ", "Enter"];
+    const forward = ["ArrowRight", "ArrowDown", "PageDown", " ", "Enter"];
     const prev = ["ArrowLeft", "ArrowUp", "PageUp", "Backspace"];
-    if (next.includes(ev.key)) {
+    if (forward.includes(ev.key)) {
       ev.preventDefault();
-      if (index < data.cards.length) go(index + 1);
+      if (index < data.cards.length) next();
     } else if (prev.includes(ev.key)) {
       ev.preventDefault();
       go(index - 1);
@@ -519,8 +822,8 @@
 
   function onClick(ev) {
     if (!running || index < 0 || index >= data.cards.length) return;
-    if (ev.target.closest("button, .pr-alert")) return;
-    if (ev.clientX > window.innerWidth / 2) go(index + 1);
+    if (infoOpen || ev.target.closest("button, .pr-alert, .pr-tools, .pr-over")) return;
+    if (ev.clientX > window.innerWidth / 2) next();
     else go(index - 1);
   }
 
@@ -528,6 +831,8 @@
     if (!data.standalone && log && !saved && !confirm("記録がまだ保存されていません。閉じると、このパソコンのブラウザに残るだけになります。閉じますか？")) return;
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     running = false;
+    infoOpen = false;
+    resetTest();
     if (Rec.recording()) {
       persist();
       Rec.stop().then(() => {
@@ -580,6 +885,7 @@
     }
     index = -1;
     running = false;
+    resetTest();
     root = el("div", { class: "pr-root", tabIndex: -1 });
     root.addEventListener("click", onClick);
     document.body.append(root);

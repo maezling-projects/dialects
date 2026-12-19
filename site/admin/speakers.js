@@ -1,5 +1,6 @@
 // 話者：話者番号と、公開に同意を得た属性を管理する。氏名・連絡先はここに入れない。
 import { GitHub, GitHubError } from "../assets/github.js";
+import { readWavInfo } from "./wav.js";
 
 const OWNER = "maezling-projects";
 const REPO = "dialects-data";
@@ -69,6 +70,11 @@ async function init() {
     load();
   });
   $("new").addEventListener("click", () => openEditor(null));
+  $("from-log").addEventListener("change", async () => {
+    const f = $("from-log").files[0];
+    $("from-log").value = "";
+    if (f) await openLog(f);
+  });
   $("cancel").addEventListener("click", closeEditor);
   $("form").addEventListener("submit", save);
   await load();
@@ -129,6 +135,45 @@ function openEditor(id, presetId = "") {
   $("f-withdrawn").checked = Boolean(d?.withdrawn);
   showMsg("form-msg", "");
   render();
+}
+
+// ---------- 調査の記録から取り込む ----------
+
+const STATE_TEXT = { heard: "聞いたが未入力（録音を確かめてください）", unknown: "わからない", declined: "答えない", known: "前に記録済み" };
+
+async function openLog(file) {
+  $("log-result").replaceChildren();
+  let log = null;
+  try {
+    log = /\.wav$/i.test(file.name) ? (await readWavInfo(file)).log : JSON.parse(await file.text());
+  } catch {
+    // 下でまとめて知らせる。
+  }
+  if (log?.format !== "dialects-present-log") return showMsg("list-msg", "調査の記録が入っていません。提示画面で録音した WAV か、「提示記録_」で始まるファイルを選んでください。", "error");
+  const people = Object.entries(log.info ?? {});
+  if (!people.length) return showMsg("list-msg", "この記録には、話者の情報が入っていません（この機能ができる前の記録です）。", "error");
+  showMsg("list-msg", "");
+  $("log-result").replaceChildren(
+    ...people.map(([id, info]) => {
+      const show = (label, v) => `${label}：${v ? v.value || STATE_TEXT[v.state] : "伺っていない"}`;
+      const b = el("button", { type: "button", className: "secondary small" }, `${id} の入力欄に入れる`);
+      b.addEventListener("click", () => fillFromLog(id, info));
+      return el("li", {}, b, ` ${show("年代", info.age_group)}／${show("性別", info.gender)}／${show("生育地", info.birthplace)}`);
+    }),
+  );
+}
+
+/** 空いている欄だけに入れる。登録済みの内容と違うときは、書きかえずに知らせる。 */
+function fillFromLog(id, info) {
+  openEditor(state.speakers.has(id) ? id : null, id);
+  const diff = [];
+  for (const [key, field, label] of [["age_group", "f-age", "年代"], ["gender", "f-gender", "性別"], ["birthplace", "f-birthplace", "生育地"]]) {
+    const v = info[key]?.value;
+    if (!v) continue;
+    if (!$(field).value) $(field).value = v;
+    else if ($(field).value !== v) diff.push(`${label}（記録では「${v}」）`);
+  }
+  showMsg("form-msg", `記録の内容を入れました。公開の同意は同意書を見て付け、「保存」を押してください。${diff.length ? `登録済みの内容と違うため、書きかえていない欄があります：${diff.join("、")}` : ""}`, diff.length ? "error" : "ok");
 }
 
 function closeEditor() {

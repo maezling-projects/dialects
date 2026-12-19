@@ -66,7 +66,17 @@
     heard: false, // 声と思われる大きさの音が入ったか
     clipped: false,
     free: null, // 空き容量（バイト）
+    settings: null, // マイクに実際に効いている設定
+    clips: [], // 音が割れた時刻（直近30秒、performance.now()）
   };
+  // 声が入っているかの判定。テスト録音で測った雑音と声の大きさ（dB）を基準にする。
+  const TEST_ID = "test";
+  let calib = null; // { noise, voice }
+  let levels = []; // 0.1 秒ごとの音量（dB）。直近10秒
+  let testLevels = null; // テスト録音の間の音量
+  let lastVoice = 0; // 最後に声が入った時刻（performance.now()）
+  let deadSec = 0; // テストのときの雑音よりもはるかに静かな状態が続いた秒数
+  let written = 0; // 書き込み済みの長さ（サンプル数）
   let stream = null, ctx = null, node = null, source = null;
   let opening = 0;
   let lastAt = 0, lastArr = 0, zeroSec = 0, mutedAt = 0;
@@ -96,8 +106,10 @@
     const turn = ++opening;
     release();
     Object.assign(rec, { status: "opening", error: "", level: 0, heard: false, clipped: false });
-    zeroSec = 0;
+    zeroSec = deadSec = 0;
     mutedAt = 0;
+    levels = [];
+    rec.clips = [];
     let s = null, c = null;
     try {
       if (!navigator.mediaDevices?.getUserMedia || !window.AudioWorkletNode) throw new Error("このブラウザでは録音できません。Edge か Chrome で開いてください");
@@ -126,6 +138,10 @@
       source.connect(node).connect(c.destination); // 出力は無音。つながないと動かない
       c.resume().catch(() => {});
       const track = s.getAudioTracks()[0];
+      const { sampleRate, channelCount, echoCancellation, noiseSuppression, autoGainControl } = track.getSettings?.() ?? {};
+      rec.settings = { sampleRate, channelCount, echoCancellation, noiseSuppression, autoGainControl };
+      // 別のマイクに替わったら、前のマイクで測った基準は使えない。
+      if (track.label !== rec.device) calib = null;
       Object.assign(rec, { status: "ready", device: track.label, devices: inputs.map((d) => d.label), free: est?.quota ? est.quota - est.usage : null });
     } catch (e) {
       for (const t of s?.getTracks() ?? []) t.stop();
@@ -136,16 +152,21 @@
 
   function onChunk({ b, at }) {
     const now = performance.now();
-    let peak = 0;
+    let peak = 0, sum = 0;
     const pcm = new Int16Array(b.length);
     for (let i = 0; i < b.length; i++) {
       const v = b[i], a = v < 0 ? -v : v;
       if (a > peak) peak = a;
+      sum += v * v;
       pcm[i] = Math.max(-32768, Math.min(32767, Math.round(v * 32768)));
     }
     rec.level = Math.max(peak, rec.level * 0.8);
     if (peak > 0.01) rec.heard = true;
-    if (peak > 0.99) rec.clipped = true;
+    if (peak > 0.99) {
+      rec.clipped = true;
+      rec.clips = [...rec.clips.filter((t) => now - t < 30000), now];
+    }
+    listen(Math.max(-100, 10 * Math.log10(sum / b.length + 1e-12)), now, b.length / RATE);
     zeroSec = peak < 1 / 32768 ? zeroSec + b.length / RATE : 0;
     if (cur) {
       // 途中で音が来なくなった間は、無音で埋めて時刻のずれを防ぐ。
@@ -164,6 +185,19 @@
     lastArr = now;
   }
 
+  /**
+   * 声が入っているかを見る。大きさだけでは、送信機の電源が切れて受信機が雑音を出し続けるときに
+   * 見分けられないので、直近10秒のいちばん静かな所より十分大きい（音量が揺れている）ことも条件にする。
+   */
+  function listen(db, now, sec) {
+    levels.push(db);
+    if (levels.length > 100) levels.shift();
+    testLevels?.push(db);
+    const floor = calib ? Math.max(-60, calib.noise + 6, calib.voice - 20) : -50;
+    if (db > floor && db > Math.min(...levels) + 8) lastVoice = now;
+    deadSec = calib && calib.noise > -80 && db < calib.noise - 12 ? deadSec + sec : 0;
+  }
+
   function push(pcm) {
     cur.pieces.push(pcm);
     cur.held += pcm.length;
@@ -174,7 +208,7 @@
   function flush() {
     if (!cur?.held) return;
     cur.session.frames = cur.frames;
-    queue.push({ id: cur.session.id, n: cur.seq++, blob: new Blob(cur.pieces), session: cur.session });
+    queue.push({ id: cur.session.id, n: cur.seq++, frames: cur.frames, blob: new Blob(cur.pieces), session: cur.session });
     cur.pieces = [];
     cur.held = 0;
     drain();
@@ -191,6 +225,7 @@
             sessions.put(q.session);
           });
           queue.shift();
+          if (cur?.session.id === q.id) written = q.frames;
         }
         writeError = false;
       } catch (e) {
@@ -221,8 +256,37 @@
 
   function start(info) {
     cur = { session: { ...info, rate: RATE, frames: 0, saved: false }, pieces: [], held: 0, frames: 0, seq: 0, origin: Infinity, count: 0 };
-    zeroSec = 0;
+    zeroSec = deadSec = written = 0;
+    lastVoice = performance.now();
     keepAwake();
+  }
+
+  /**
+   * テスト録音。本番と同じ道筋（マイク→書き込み→WAV）を通して短く録り、聞き返せるようにする。
+   * 戻り値：{ wav, noise, voice, ok }。途中でマイクが替わったり閉じられたりしたら null。
+   */
+  async function test(sec, onTime) {
+    if (cur) return null;
+    await remove(TEST_ID);
+    calib = null;
+    testLevels = [];
+    start({ id: TEST_ID, file: "test.wav", started_at: new Date().toISOString() });
+    const me = cur, until = performance.now() + (sec + 3) * 1000;
+    while (cur === me && me.frames < sec * RATE && performance.now() < until) {
+      onTime?.(me.frames / RATE);
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    const got = testLevels.sort((a, b) => a - b);
+    testLevels = null;
+    if (cur !== me) return null;
+    await stop();
+    const blob = me.frames >= sec * RATE ? await wav(TEST_ID) : null;
+    await remove(TEST_ID);
+    if (!blob) return null;
+    const noise = got[Math.floor(got.length * 0.1)], voice = got[Math.floor(got.length * 0.85)];
+    const ok = voice > -50 && voice - noise >= 8;
+    if (ok) calib = { noise, voice };
+    return { wav: blob, noise: Math.round(noise), voice: Math.round(voice), ok };
   }
 
   async function stop() {
@@ -257,13 +321,19 @@
     if (performance.now() - lastArr > 2000) return "マイクから音が届いていません。録音されていません。";
     mutedAt = track.muted ? mutedAt || performance.now() : 0;
     if (mutedAt && performance.now() - mutedAt > 1000) return "マイクが消音になっています。";
-    if (zeroSec > 20) return "音がまったく入っていません。マイクが消音になっていないか確かめてください。";
+    if (deadSec > 8 || zeroSec > 20) return "マイクの音が途切れています。マイクの電源・充電を確かめてください。";
+    if (cur && cur.frames - written > 20 * RATE) return "録音の書き込みが止まっています。空き容量を確かめてください。";
     return "";
   }
 
+  /** 録音中に、声が入っていない状態が続いている秒数。 */
+  const silence = () => (cur ? Math.max(0, (performance.now() - lastVoice) / 1000) : 0);
+  /** 「沈黙しているだけ」と答えたとき。声が入らないままなら、2分後にもう一度知らせる。 */
+  const allowSilence = () => (lastVoice = performance.now() + 80000);
+
   // ---------- 取り出し ----------
 
-  const list = async () => ((await tx("readonly", (sessions) => sessions.getAll())) ?? []).filter((s) => s.id !== cur?.session.id).sort((a, b) => b.started_at.localeCompare(a.started_at));
+  const list = async () => ((await tx("readonly", (sessions) => sessions.getAll())) ?? []).filter((s) => s.id !== cur?.session.id && s.id !== TEST_ID).sort((a, b) => b.started_at.localeCompare(a.started_at));
 
   /** WAV にする。提示の記録も「dlog」という部分に入れておく（再生するアプリは読み飛ばす）。 */
   async function wav(id, log) {
@@ -304,10 +374,16 @@
   const remove = (id) => tx("readwrite", (sessions, chunks) => (chunks.delete(rangeOf(id)), sessions.delete(id)));
 
   globalThis.DialectRecorder = {
-    state: rec, open, start, stop, live, position, setLog, problem, list, wav, markSaved, remove,
-    close: () => (opening++, release(), (rec.status = "off")),
+    state: rec, open, start, stop, test, live, silence, allowSilence, position, setLog, problem, list, wav, markSaved, remove,
+    close: () => {
+      opening++;
+      if (cur?.session.id === TEST_ID) cur = null;
+      release();
+      rec.status = "off";
+    },
     choose: (label) => (localStorage.setItem(MIC_KEY, label), open(label)),
-    recording: () => Boolean(cur),
+    recording: () => Boolean(cur) && cur.session.id !== TEST_ID,
     seconds: () => (cur ? cur.frames / RATE : 0),
+    savedSeconds: () => written / RATE,
   };
 })();

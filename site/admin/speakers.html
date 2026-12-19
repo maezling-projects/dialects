@@ -43,6 +43,11 @@
         </table>
       </div>
       <p id="list-msg" class="msg" role="status"></p>
+      <label class="field">記録から取り込む
+        <input id="from-log" type="file" accept=".wav,.json,audio/wav,application/json">
+        <span class="hint">調査のときに提示画面で入力した年代などを、入力欄に入れます。提示画面で録音した WAV か、「提示記録_」で始まるファイルを選んでください。ファイルは送信しません。</span>
+      </label>
+      <ul id="log-result" class="log-result"></ul>
     </section>
 
     <section id="editor" class="panel" aria-labelledby="ed-title" hidden>
