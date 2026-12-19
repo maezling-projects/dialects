@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>作業者用ページ — 方言語彙集</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="admin.css">
+  <script src="../assets/text.js"></script>
+  <script type="module" src="admin.js"></script>
+</head>
+<body class="admin">
+  <header class="admin-header">
+    <h1>方言語彙集 作業者用ページ</h1>
+    <nav class="admin-nav">
+      <a href="./" aria-current="page">項目の入力</a>
+      <a href="sessions.html">提示セット</a>
+      <a href="cut.html">音声の切り出し</a>
+      <a href="speakers.html">話者</a>
+    </nav>
+    <div id="who" class="who" hidden>
+      <span id="who-name"></span>
+      <button id="logout" type="button" class="link">ログアウト</button>
+    </div>
+  </header>
+
+  <section id="login" class="panel login" hidden>
+    <h2>ログイン</h2>
+    <p>GitHub で作った作業用のトークン（「github_pat_」で始まる文字列）を貼り付けてください。</p>
+    <form id="login-form">
+      <label class="field">トークン
+        <input id="token" type="password" autocomplete="off" spellcheck="false" required>
+      </label>
+      <label class="check"><input id="remember" type="checkbox"> このパソコンに記憶する（自分のパソコンのときだけ）</label>
+      <button type="submit" class="primary">ログイン</button>
+      <p id="login-msg" class="msg" role="alert"></p>
+    </form>
+  </section>
+
+  <main id="app" class="workspace" hidden>
+    <section class="panel editor" aria-labelledby="editor-title">
+      <h2 id="editor-title">新しい項目</h2>
+      <form id="entry-form" autocomplete="off">
+        <label class="field">見出し語 <span class="req">必須</span>
+          <input id="f-headword" required>
+        </label>
+        <p id="dup" class="dup" role="status" hidden></p>
+        <label class="field">読み（ひらがな）
+          <input id="f-reading">
+        </label>
+        <label class="field">品詞
+          <select id="f-pos"><option value="">（未定）</option></select>
+        </label>
+        <label class="field">共通語での意味
+          <textarea id="f-meaning" rows="2"></textarea>
+        </label>
+        <label class="field">出典（文献名・ページ）
+          <input id="f-source" placeholder="例：○○『名古屋方言の研究』p.123">
+        </label>
+        <label class="field">使い方
+          <span class="hint">使う場面・相手・年代、ことばの響きや強さ、共通語と違う点、使うときの注意など</span>
+          <textarea id="f-usage" rows="3"></textarea>
+        </label>
+        <label class="field">補足
+          <span class="hint">由来、似たことば・関連することば、地域による違いなど</span>
+          <textarea id="f-notes" rows="2"></textarea>
+        </label>
+        <label class="check"><input id="f-target" type="checkbox"> 録音の対象にする</label>
+
+        <fieldset class="examples-edit">
+          <legend>例文</legend>
+          <p class="hint">読み仮名は <b>[人](しと)</b> のように書くと、文字の上に付きます。発音の形が違う語も <b>[さいが](せぁーが)</b> のように書けます。途中で改行させたくない語は <b>[うじょーよみ]</b> のように囲みます。</p>
+          <ol id="f-examples"></ol>
+          <button id="add-example" type="button" class="secondary">例文を追加</button>
+        </fieldset>
+
+        <div class="actions">
+          <button id="save" type="submit" class="primary">保存</button>
+          <button id="cancel" type="button" class="secondary" hidden>編集をやめる</button>
+          <button id="delete" type="button" class="danger" hidden>削除</button>
+        </div>
+        <label id="keep-wrap" class="check small"><input id="keep" type="checkbox" checked> 保存後も「出典」と「品詞」を残す（続けて入力するとき）</label>
+        <p id="form-msg" class="msg" role="status"></p>
+      </form>
+    </section>
+
+    <section class="panel list" aria-labelledby="list-title">
+      <div class="list-head">
+        <h2 id="list-title">項目の一覧</h2>
+        <select id="region" aria-label="地域"></select>
+        <button id="reload" type="button" class="secondary">最新の状態にする</button>
+      </div>
+      <div class="list-tools">
+        <input id="filter" type="search" placeholder="一覧を絞り込む（見出し・読み・出典・入力者）">
+        <select id="sort" aria-label="並べ方">
+          <option value="new">新しい順</option>
+          <option value="kana">五十音順</option>
+        </select>
+      </div>
+      <p id="list-count" class="count"></p>
+      <div class="table-wrap">
+        <table id="entries-table">
+          <thead><tr><th>見出し語</th><th>読み</th><th>品詞</th><th>出典</th><th>状態</th><th>入力者</th></tr></thead>
+          <tbody id="entries-body"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
