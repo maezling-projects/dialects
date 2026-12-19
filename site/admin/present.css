@@ -21,6 +21,7 @@
 .pr-error:empty { display: none; }
 .pr-check { display: block; margin: 0.3rem 0; }
 .pr-actions { display: flex; flex-wrap: wrap; gap: 0.7rem; margin-top: 1.4rem; }
+.pr-start { position: sticky; bottom: 0; margin-top: 0.8rem; padding: 0.7rem 0; background: #fffdf8; border-top: 1px solid #e9e3d8; }
 .pr-warn { background: #fff4d6; border: 1px solid #e8c766; border-radius: 0.4rem; padding: 0.5rem 0.8rem; }
 
 .pr-primary, .pr-secondary {
@@ -29,6 +30,24 @@
 .pr-primary { background: #8a3a12; border: 1px solid #8a3a12; color: #fff; font-weight: bold; }
 .pr-secondary { background: #fff; border: 1px solid #cfc6b8; color: #1f1a16; }
 .pr-link { background: none; border: 0; padding: 0; font: inherit; color: #8a3a12; text-decoration: underline; cursor: pointer; }
+
+/* 録音 */
+.pr-record { border: 1px solid #cfc6b8; border-radius: 0.5rem; padding: 0.5rem 0.9rem; background: #fff; }
+.pr-mic { display: flex; align-items: center; gap: 1rem; }
+.pr-mic select { font: inherit; font-size: 0.95rem; max-width: 24rem; }
+.pr-meter { flex: 1; height: 0.9rem; background: #e9e3d8; border-radius: 0.45rem; overflow: hidden; }
+.pr-meter > div { height: 100%; width: 0; background: #2e7d32; }
+.pr-mic-msg { margin: 0.3rem 0 0; }
+.pr-mic-msg.ok { color: #1b5e20; font-weight: bold; }
+.pr-mic-msg.warn { color: #b3261e; font-weight: bold; }
+.pr-kept { margin-top: 0.4rem; font-size: 0.95rem; }
+.pr-kept ul { margin: 0.2rem 0 0; padding-left: 1.4rem; max-height: 9rem; overflow: auto; }
+.pr-rec { position: fixed; left: 50%; transform: translateX(-50%); bottom: 0.8rem; margin: 0; font-size: 1rem; color: #a89e92; font-variant-numeric: tabular-nums; }
+.pr-rec::before { content: ""; display: inline-block; width: 0.7em; height: 0.7em; margin-right: 0.4em; border-radius: 50%; background: #c62828; }
+.pr-alert {
+  position: fixed; left: 0; right: 0; top: 0; z-index: 1; display: flex; gap: 1.5rem; align-items: center; justify-content: center;
+  padding: 0.7rem 1rem; background: #b3261e; color: #fff; font-size: 1.3rem; font-weight: bold;
+}
 
 /* 1枚ずつの表示。年配の方が離れた所から読めるよう、できるだけ大きくする。 */
 .pr-card {

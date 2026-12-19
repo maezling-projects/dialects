@@ -23,6 +23,7 @@ const state = {
   beeps: [],
   beepTime: null, // 録音の中で、記録の t=0 にあたる時刻（秒）
   log: null,
+  logFromWav: false, // log が WAV に入っていたものか
   cards: [], // [{ entry, target, text, occ: [{ t, tEnd }], points: [{ kind, t, show }] }]
   cur: -1,
   occIndex: 0, // 開いている位置（points の番号）
@@ -195,6 +196,21 @@ async function openWav(file) {
   state.beeps = findBeeps(state.scan.tone);
   showMsg("open-msg", `${file.name}：長さ ${fmtTime(info.duration)}。`);
   if (!$("rec-date").value) $("rec-date").value = localDate(new Date(file.lastModified));
+  if (info.log?.format === "dialects-present-log") {
+    if (state.log?.started_at !== info.log.started_at) {
+      $("log-file").value = "";
+      useLog(info.log);
+      state.logFromWav = true;
+      return;
+    }
+  } else if (state.logFromWav) {
+    // 前に開いた WAV の記録は、この録音のものではない。
+    state.log = null;
+    state.logFromWav = false;
+    state.cards = [];
+    state.cur = -1;
+    $("rec-date").value = localDate(new Date(file.lastModified));
+  }
   chooseBeep();
   startWork();
 }
@@ -208,7 +224,12 @@ async function openLog(file) {
     showMsg("open-msg", "提示の記録のファイルではありません。「提示記録_」で始まるファイルを選んでください。", "error");
     return;
   }
+  useLog(log);
+}
+
+function useLog(log) {
   state.log = log;
+  state.logFromWav = false;
   $("set-select").value = "";
   const cards = log.cards.map((c) => ({ entry: c.entry, target: c.target, text: c.text, occ: [], points: [] }));
   const ev = [...log.events].sort((a, b) => a.t - b.t);
@@ -260,6 +281,7 @@ function openSetCards(id) {
   const set = state.sets.get(id);
   if (!set) return;
   state.log = null;
+  state.logFromWav = false;
   $("log-file").value = "";
   const cards = [];
   for (const item of set.items) {
@@ -285,6 +307,17 @@ function chooseBeep() {
     $("beep-info").textContent = state.cards.length
       ? "提示の記録がないので、語・例文の位置は上の帯をクリックして自分で探してください。"
       : "";
+    return;
+  }
+  // 提示画面で録った WAV なら、記録の t=0 の位置が分かっている。近くに合図音があればそれに合わせる。
+  const known = state.info.log?.started_at === state.log.started_at ? state.info.log.recording?.t0_at : null;
+  if (known != null) {
+    const near = usesBeep ? state.beeps.find((b) => Math.abs(b.time - known) < 1) : null;
+    if (near) setBeep(near.time, "自動で見つけた位置");
+    else {
+      setBeep(known, "録音と一緒に残した時刻");
+      $("beep-info").textContent = `［開始］を押した位置：${fmtTime(known)}（録音と一緒に残した時刻）`;
+    }
     return;
   }
   if (!usesBeep || state.beeps.length === 0) {

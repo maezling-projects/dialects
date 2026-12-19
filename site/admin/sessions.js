@@ -371,14 +371,14 @@ async function exportFile() {
     return;
   }
   try {
-    const [text, present, css] = await Promise.all(
-      ["../assets/text.js", "present.js", "present.css"].map(async (f) => {
+    const [text, recorder, present, css] = await Promise.all(
+      ["../assets/text.js", "recorder.js", "present.js", "present.css"].map(async (f) => {
         const res = await fetch(f, { cache: "no-cache" });
         if (!res.ok) throw new Error(`${f} を読めませんでした（${res.status}）`);
         return res.text();
       }),
     );
-    const js = `${text}\n${present}`;
+    const js = `${text}\n${recorder}\n${present}`;
     const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
     // </script> などが紛れても壊れないよう、JSON の < はエスケープする。
     const json = JSON.stringify({ ...d, exported_at: new Date().toISOString() }).replace(/</g, "\\u003c");

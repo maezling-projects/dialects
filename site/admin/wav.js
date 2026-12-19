@@ -10,6 +10,7 @@ export async function readWavInfo(file) {
   }
   let pos = 12;
   let fmt = null;
+  let log = null; // 提示画面で録った WAV には、提示の記録が入っている
   while (pos + 8 <= file.size) {
     const ch = new DataView(await file.slice(pos, pos + 8).arrayBuffer());
     const id = tag(ch, 0);
@@ -25,6 +26,12 @@ export async function readWavInfo(file) {
         blockAlign: dv.getUint16(12, true),
         bits: dv.getUint16(14, true),
       };
+    } else if (id === "dlog") {
+      try {
+        log = JSON.parse(await file.slice(pos + 8, pos + 8 + size).text());
+      } catch {
+        log = null;
+      }
     } else if (id === "data") {
       if (!fmt) throw new Error("WAV ファイルの形式情報が読めませんでした。");
       // 録音が途中で止まったファイルでは data の長さが 0 や実際より大きいことがある。
@@ -33,7 +40,7 @@ export async function readWavInfo(file) {
       const supported = (fmt.format === 1 && [8, 16, 24, 32].includes(fmt.bits)) || (fmt.format === 3 && [32, 64].includes(fmt.bits));
       if (!supported) throw new Error(`この WAV の形式（形式 ${fmt.format}、${fmt.bits} ビット）には対応していません。`);
       const frames = Math.floor(size / fmt.blockAlign);
-      return { ...fmt, dataOffset: pos + 8, frames, duration: frames / fmt.sampleRate };
+      return { ...fmt, log, dataOffset: pos + 8, frames, duration: frames / fmt.sampleRate };
     }
     pos += 8 + size + (size % 2);
   }
