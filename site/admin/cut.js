@@ -226,10 +226,34 @@ async function openLog(file) {
     }
   });
   state.cards = cards;
-  if (log.speaker) $("speaker").value = log.speaker;
+  setSpeakers(log.speaker);
   if (log.started_at) $("rec-date").value = localDate(new Date(log.started_at));
   chooseBeep();
   startWork();
+}
+
+/** 記録にある話者番号を入れる。複数いるときは空にして、押して選べるようにする。 */
+function setSpeakers(src) {
+  const ids = DialectText.speakerIds(src) ?? [];
+  $("speaker").value = ids.length === 1 ? ids[0] : "";
+  $("speaker-quick").hidden = ids.length < 2;
+  $("speaker-quick").replaceChildren(
+    "読み上げた方：",
+    ...ids.map((id) => {
+      const b = el("button", { type: "button", class: "secondary small" }, id);
+      b.addEventListener("click", () => {
+        $("speaker").value = id;
+        onSpeakerChange();
+      });
+      return b;
+    }),
+  );
+}
+
+function onSpeakerChange() {
+  const now = $("speaker").value.trim().toUpperCase();
+  for (const b of $("speaker-quick").querySelectorAll("button")) b.classList.toggle("on", b.textContent === now);
+  if (state.cards.length) renderCards();
 }
 
 function openSetCards(id) {
@@ -243,7 +267,7 @@ function openSetCards(id) {
     for (const t of item.targets) cards.push({ entry: item.entry, target: t, text: targetText(e, t) ?? "", occ: [], points: [] });
   }
   state.cards = cards;
-  if (set.speaker) $("speaker").value = set.speaker;
+  setSpeakers(set.speaker);
   chooseBeep();
   startWork();
 }
@@ -951,7 +975,7 @@ function bindEvents() {
   $("ext-after").addEventListener("click", () => state.win && loadWindow(state.win.start, state.win.end + 5).then(drawOverview));
   $("register").addEventListener("click", register);
   $("next-card").addEventListener("click", () => selectCard(Math.min(state.cards.length - 1, state.cur + 1)));
-  $("speaker").addEventListener("input", () => state.cards.length && renderCards());
+  $("speaker").addEventListener("input", onSpeakerChange);
   document.addEventListener("keydown", (ev) => {
     if (ev.target.closest?.("input, textarea, select") || $("work").hidden) return;
     if (ev.key === " ") {

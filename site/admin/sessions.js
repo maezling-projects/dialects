@@ -154,12 +154,27 @@ function newSet() {
   $("s-title").focus();
 }
 
+// 開いているセットの項目と順番を引き継いで、新しいセットを作る（保存するまでは一覧に出ない）。
+function copySet() {
+  if (!state.current) return;
+  if (state.dirty && !confirm("保存していない変更は、コピーのほうだけに入ります（元のセットは最後に保存した内容のままです）。コピーしますか？")) return;
+  readForm();
+  const { title, items } = state.current;
+  state.current = { id: null, title: `${title} のコピー`, speaker: "", items: structuredClone(items) };
+  state.dirty = true;
+  showEditor();
+  showMsg("set-msg", "コピーを作りました。名前や項目を直してから「保存」を押してください。", "ok");
+  $("s-title").focus();
+  $("s-title").select();
+}
+
 function showEditor() {
   $("editor").hidden = false;
   $("s-title").value = state.current.title ?? "";
   $("s-speaker").value = state.current.speaker ?? "";
   $("set-editor-title").textContent = state.current.id ? "提示セットを編集" : "新しい提示セット";
   $("delete-set").hidden = !state.current.id;
+  $("copy-set").hidden = !state.current.id;
   showMsg("set-msg", "");
   renderSetList();
   renderItems();
@@ -480,6 +495,7 @@ $("logout").addEventListener("click", () => {
 });
 $("new-set").addEventListener("click", newSet);
 $("save-set").addEventListener("click", saveSet);
+$("copy-set").addEventListener("click", copySet);
 $("present").addEventListener("click", present);
 $("print").addEventListener("click", printCards);
 $("export").addEventListener("click", exportFile);

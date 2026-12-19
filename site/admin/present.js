@@ -70,6 +70,7 @@
   let index = -1; // -1：開始画面、cards.length：終了画面
   let running = false;
   let t0 = 0;
+  const usedSets = new Set(); // このページで一度始めたセット。次は前の人の番号を出さない
   let marks = 0; // いま出している1枚に付けた目印の数
   let log = null;
   let saved = true;
@@ -93,7 +94,8 @@
 
   function saveLog() {
     if (!log) return;
-    const name = `提示記録_${safeName(data.title || data.setId)}_${stamp(new Date(log.started_at))}.json`;
+    const who = log.speaker ? `${safeName(log.speaker.replace(/,\s*/g, "+"))}_` : "";
+    const name = `提示記録_${who}${safeName(log.title || log.set_id)}_${stamp(new Date(log.started_at))}.json`;
     download(name, JSON.stringify(log, null, 2) + "\n", "application/json");
     saved = true;
     // 保存したことを残しておく（次に開いたとき、保存し忘れた前回分として出さないため）。
@@ -114,6 +116,14 @@
     const glossBox = el("input", { type: "checkbox", checked: data.options.gloss, id: "pr-gloss" });
     beepBox.addEventListener("change", () => (data.options.beep = beepBox.checked));
     glossBox.addEventListener("change", () => (data.options.gloss = glossBox.checked));
+    const speaker = el("input", { id: "pr-speaker", class: "pr-speaker", value: data.speaker || "", placeholder: "例：S01", autocomplete: "off" });
+    speaker.addEventListener("input", () => {
+      data.speaker = speaker.value;
+      root.querySelector("#pr-speaker-msg").textContent = "";
+    });
+    speaker.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter" && !ev.isComposing) begin();
+    });
     const start = el("button", { type: "button", class: "pr-primary" }, "開始");
     start.addEventListener("click", begin);
     const close = data.standalone ? null : el("button", { type: "button", class: "pr-secondary" }, "閉じる");
@@ -126,8 +136,12 @@
       "div",
       { class: "pr-panel" },
       el("h1", {}, data.title || "提示セット"),
-      el("p", { class: "pr-meta" }, `${data.speaker ? `話者 ${data.speaker}・` : ""}${data.cards.length} 枚`),
+      el("p", { class: "pr-meta" }, `${data.cards.length} 枚`),
       prev,
+      el("div", { class: "pr-field" },
+        el("label", { htmlFor: "pr-speaker" }, "話者番号"), speaker,
+        el("span", { class: "pr-hint" }, "お名前は入れないでください。同席の方も発音するときは「S01 S02」のように並べます。"),
+        el("p", { id: "pr-speaker-msg", class: "pr-error", role: "alert" })),
       el(
         "ol",
         { class: "pr-steps" },
@@ -250,6 +264,12 @@
   }
 
   function begin() {
+    const ids = DialectText.speakerIds(data.speaker);
+    if (!ids?.length) {
+      root.querySelector("#pr-speaker-msg").textContent = ids ? "話者番号を入れてください。" : "話者番号は「S01」のように、英字と数字で入れてください。";
+      root.querySelector("#pr-speaker").focus();
+      return;
+    }
     if (log && !saved && !confirm("前回の記録がまだ保存されていません。保存せずに新しく始めますか？")) return;
     root.requestFullscreen?.().catch(() => {});
     const started = new Date();
@@ -258,7 +278,7 @@
       version: 1,
       set_id: data.setId || null,
       title: data.title || "",
-      speaker: data.speaker || "",
+      speaker: ids.join(", "),
       started_at: started.toISOString(),
       beep: data.options.beep,
       beep_note: data.options.beep ? "t=0 は合図音の鳴り始め（1000 Hz、0.3 秒）" : "合図音なし。t=0 は［開始］を押した時刻",
@@ -269,6 +289,7 @@
     const delay = data.options.beep ? beep() : null;
     t0 = performance.now() + (delay ?? 0);
     running = true;
+    if (data.setId) usedSets.add(data.setId);
     record({ type: "start" }, 0);
     // 合図音が鳴り終わってから1枚目を出す。
     index = -1;
@@ -318,7 +339,9 @@
     if (data.standalone) {
       // 持ち出し用ファイルでは閉じる先がないので、開始画面に戻る。
       index = -1;
+      data.speaker = ""; // 次の人に使うとき、前の人の番号が残らないように
       render();
+      root.querySelector("#pr-speaker")?.focus();
       return;
     }
     document.documentElement.style.overflow = "";
@@ -333,7 +356,7 @@
     if (root) closePresenter();
     data = {
       title: input.title,
-      speaker: input.speaker,
+      speaker: usedSets.has(input.setId) ? "" : input.speaker,
       setId: input.setId,
       cards: input.cards,
       options: { beep: true, gloss: true, ...(input.options || {}) },
@@ -363,7 +386,9 @@
     document.addEventListener("keydown", onKey);
     document.addEventListener("fullscreenchange", render);
     render();
-    root.focus();
+    const field = root.querySelector("#pr-speaker");
+    if (field && !field.value) field.focus();
+    else root.focus();
   }
 
   window.addEventListener("beforeunload", onBeforeUnload);

@@ -3,16 +3,22 @@
   position: fixed; inset: 0; z-index: 1000;
   background: #fffdf8; color: #1f1a16;
   font-family: "BIZ UDPGothic", "BIZ UDゴシック", "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif;
-  display: flex; align-items: center; justify-content: center;
+  display: flex; align-items: safe center; justify-content: center;
   overflow: auto; outline: none;
 }
 .pr-root:fullscreen { background: #fffdf8; }
 
-.pr-panel { max-width: 46rem; padding: 2rem; font-size: 1.1rem; line-height: 1.7; }
+.pr-panel { max-width: 62rem; padding: 1.2rem 2rem; font-size: 1.1rem; line-height: 1.6; }
 .pr-panel h1 { font-size: 2rem; margin: 0 0 0.3rem; }
 .pr-meta { color: #6b6158; margin: 0 0 1rem; }
 .pr-steps { padding-left: 1.4rem; margin: 0 0 1.2rem; }
 .pr-steps li { margin-bottom: 0.3rem; }
+.pr-field { margin: 0 0 1.2rem; }
+.pr-field label { font-weight: bold; margin-right: 0.6rem; }
+.pr-speaker { font: inherit; font-size: 1.2rem; width: 12rem; padding: 0.35rem 0.6rem; border: 1px solid #8a7f72; border-radius: 0.4rem; background: #fff; color: inherit; }
+.pr-hint { display: block; margin-top: 0.3rem; font-size: 0.95rem; color: #6b6158; }
+.pr-error { margin: 0.3rem 0 0; color: #b3261e; font-weight: bold; }
+.pr-error:empty { display: none; }
 .pr-check { display: block; margin: 0.3rem 0; }
 .pr-actions { display: flex; flex-wrap: wrap; gap: 0.7rem; margin-top: 1.4rem; }
 .pr-warn { background: #fff4d6; border: 1px solid #e8c766; border-radius: 0.4rem; padding: 0.5rem 0.8rem; }

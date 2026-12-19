@@ -138,5 +138,22 @@
     return out;
   }
 
-  globalThis.DialectText = { parse, flat, searchText, breakPoints, nodes };
+  /**
+   * 話者番号の入力を番号の一覧にする。"S01 S02"、"S01、S02"、"S01-3"（S01〜S03）のどれでもよい。
+   * 番号として読めないものがあれば null。空なら []。
+   */
+  function speakerIds(src) {
+    const s = String(src ?? "").normalize("NFKC").toUpperCase().replace(/\s*[-~〜]\s*/g, "-").trim();
+    const out = [];
+    for (const part of s.split(/[\s,、・&+\/]+/).filter(Boolean)) {
+      const m = part.match(/^([A-Z]+)(\d+)-([A-Z]*)(\d+)$/);
+      if (m && (!m[3] || m[3] === m[1]) && Number(m[4]) > Number(m[2]) && Number(m[4]) - Number(m[2]) < 20) {
+        for (let n = Number(m[2]); n <= Number(m[4]); n++) out.push(m[1] + String(n).padStart(m[2].length, "0"));
+      } else if (/^[A-Z]+\d+$/.test(part)) out.push(part);
+      else return null;
+    }
+    return [...new Set(out)];
+  }
+
+  globalThis.DialectText = { speakerIds, parse, flat, searchText, breakPoints, nodes };
 })();
